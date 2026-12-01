@@ -70,12 +70,16 @@
   .qf-row .lg.sel .dot { box-shadow: 0 0 0 2px var(--text); }
   .qf-row .lg-clear { cursor: pointer; color: var(--muted); font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
   .qf-row .lg-clear:hover { color: var(--text); border-color: var(--accent); }
-  /* Only / All controls — a small "only" pill appears next to each chip on hover (isolate to just that value),
-     and the row's existing clear link reads "All" (shows every value, the default). Uniform semantics everywhere. */
-  .qf-row .lg { position: relative; }
-  .qf-row .lg-only { font-size: 10px; margin-left: 2px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; line-height: 1.5; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
-  .qf-row .lg:hover .lg-only, .qf-row .lg-only:focus { opacity: .85; }
+  /* Only / All controls — a small pill appears next to each chip on hover. Not-selected chips show "only"
+     (isolate to just this value); selected chips show "All" (clear the entire filter). The pill is a sibling
+     of the chip (not a child) so clicking the chip text never accidentally hits the pill, and the pill
+     reserves its own space in the row so chip positions don't jump when hovered. */
+  .qf-row .lg-wrap { display: inline-flex; align-items: center; gap: 4px; }
+  .qf-row .lg-only { font-size: 10px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; line-height: 1.5; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+  .qf-row .lg-wrap:hover .lg-only, .qf-row .lg-only:focus { opacity: .85; }
   .qf-row .lg-only:hover { color: var(--text); border-color: var(--accent); opacity: 1; }
+  .qf-row .lg-only.is-all { color: var(--accent); border-color: var(--accent); opacity: .7; }
+  .qf-row .lg-only.is-all:hover { color: var(--text); opacity: 1; }
   input, select, textarea { font: inherit; background: var(--panel-2); color: var(--text);
     border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
@@ -691,11 +695,14 @@
   .planning-stat-cell:hover { border-color: var(--accent); }
   .planning-stat-cell.off { opacity: .45; filter: grayscale(60%); }
   .planning-stat-cell.off:hover { opacity: .8; }
-  .planning-stat-only { font-size: 9px; margin-left: 6px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 1.4; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
-  .planning-stat-cell:hover .planning-stat-only { opacity: .85; }
+  /* "only"/"All" pill floats in the top-right corner of each cell on hover — reserved via padding-right on the
+     cell so the label and count don't shift when it appears. Switches to "All" (clear filter) once the cell
+     is in the filter, mirroring the quick-filter row semantics. */
+  .planning-stat-cell { padding-right: 4px; }
+  .planning-stat-only { position: absolute; top: 2px; right: 3px; font-size: 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 1.3; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+  .planning-stat-cell:hover .planning-stat-only { opacity: .9; }
   .planning-stat-only:hover { color: var(--text); border-color: var(--accent); opacity: 1; }
-  .planning-rollup-all { cursor: pointer; color: var(--muted); font-size: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 4px; align-self: center; }
-  .planning-rollup-all:hover { color: var(--text); border-color: var(--accent); }
+  .planning-stat-only.is-all { color: var(--accent); border-color: var(--accent); }
   .planning-stat-label { color: var(--muted); text-transform: uppercase; letter-spacing: .3px; font-weight: 600; }
   .planning-stat-val { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
   .planning-owners { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
@@ -1762,8 +1769,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.16";
+const VERSION = "4.17";
 const CHANGELOG = [
+  "v4.17 — Only/All control polish. (1) The pill now swaps from 'only' to 'All' once a chip is in the filter — clicking it clears the entire filter instead of trying to re-isolate. (2) Quick-filter pill moved OUTSIDE the chip (sibling, not child), so clicking the chip text can't accidentally hit the pill. The row-end 'All' chip is retired since every selected chip now carries its own 'All' affordance. (3) Planning rollup cells float the pill in their top-right corner on hover with reserved space, so the label/count no longer shift or crowd — the cells read cleanly again.",
   "v4.16 — Uniform Only / All control on every click-to-filter chip. Each chip (quick-filter rows at the top of the page AND Planning rollup cells) grows a small 'only' button on hover that isolates the filter to just that value, and every row now ends with an 'All' chip (muted when nothing's filtered, click to clear when active). Click the chip body still toggles that value in or out of the filter set — same as before. Behavior is now consistent everywhere: click = add/remove, 'only' = isolate, 'All' = clear.",
   "v4.15 — 🚀 Launch glow is now actually visible on calendar bars. The animated pulse was being suppressed and the outer bloom was clipped by the bar's overflow:hidden; restored the pulse, added a 6px outer glow, and unclipped launch-only bars so the glow can escape. Theme+Launch bars stay clipped (candy stripes still contained).",
   "v4.14 — New 🚀 Launch channel role + appearance controls now self-hide. (1) Channel role dropdown in Manage gains a second option: 🚀 Launch. Any channel assigned the Launch role decorates its cards with a pulsing glow border and a 🚀 badge in the top-right corner — a lively complement to Theme's static candy stripes. (2) The ⚙ card appearance popover's Stripe 1 / Stripe 2 rows only appear when the card has a Theme-role channel on it, and the new 🚀 Launch glow row only appears when the card has a Launch-role channel. Cards with neither role get a clean popover (card color + gradient only). (3) Launch glow color is configurable per-card in that popover; default is a fiery orange.",
@@ -4775,16 +4783,21 @@ function buildPlanningRollup(dimKey, list, enabledLanes, sprintPredicate, bl) {
     // literal "" (see the `set.has("")` branch). Normalize to that here so clicking the chip adds "" to the
     // filter set and the chip's on/off state reflects the stored filter.
     const fval = (val === "(unassigned)") ? "" : val;
-    const on = activeSet ? activeSet.has(fval) : true;
+    const isSel = activeSet ? activeSet.has(fval) : false;
+    const on = activeSet ? isSel : true;
     const cell = document.createElement("button"); cell.type = "button"; cell.className = "planning-stat-cell" + (on ? "" : " off");
     const color = dimValueColor(dimKey, val); if (color) cell.style.borderLeft = "3px solid " + color;
-    cell.innerHTML = `<span class="planning-stat-label">${esc(val)}</span><span class="planning-stat-val">${n}</span><span class="planning-stat-only" role="button" title="Show only ${esc(val)}">only</span>`;
-    cell.title = (activeSet && activeSet.has(fval)) ? "Remove " + val + " from the " + dimKey + " filter (or hover → only to isolate)" : "Add " + val + " to the " + dimKey + " filter (or hover → only to isolate)";
+    const pillLabel = isSel ? "All" : "only";
+    const pillClass = isSel ? "planning-stat-only is-all" : "planning-stat-only";
+    const pillTitle = isSel ? "Clear every " + dimLabelFor(dimKey).toLowerCase() + " filter" : "Show only " + val;
+    cell.innerHTML = `<span class="planning-stat-label">${esc(val)}</span><span class="planning-stat-val">${n}</span><span class="${pillClass}" role="button" title="${esc(pillTitle)}">${pillLabel}</span>`;
+    cell.title = isSel ? "Click to remove " + val + " from the filter" : "Click to add " + val + " to the filter";
     cell.onclick = e => {
       e.stopPropagation();
-      // The "only" sub-button isolates the filter to just this value; the rest of the cell toggles in/out of the set.
-      if (e.target && e.target.classList && e.target.classList.contains("planning-stat-only")) {
-        filters[filterKey] = new Set([fval]);
+      const hitPill = e.target && e.target.classList && e.target.classList.contains("planning-stat-only");
+      if (hitPill) {
+        if (isSel) delete filters[filterKey];
+        else filters[filterKey] = new Set([fval]);
       } else {
         if (!(filters[filterKey] instanceof Set)) filters[filterKey] = new Set();
         if (filters[filterKey].has(fval)) { filters[filterKey].delete(fval); if (!filters[filterKey].size) delete filters[filterKey]; }
@@ -4794,14 +4807,6 @@ function buildPlanningRollup(dimKey, list, enabledLanes, sprintPredicate, bl) {
     };
     wrap.appendChild(cell);
   });
-  // Row-level "All" — matches the quick-filter row semantics: muted when nothing's filtered, clears when active.
-  const all = document.createElement("span"); all.className = "planning-rollup-all";
-  const active = activeSet && activeSet.size;
-  all.textContent = active ? "✕ All" : "All";
-  all.title = active ? "Clear this filter (show every value)" : "Already showing every value";
-  if (active) all.onclick = e => { e.stopPropagation(); delete filters[filterKey]; updateFilterBtn && updateFilterBtn(); render(); };
-  else all.style.opacity = ".4";
-  wrap.appendChild(all);
   return block;
 }
 // Human-readable label for a dim key — matches availableDims() labels so the rollup header reads the same as
@@ -6096,9 +6101,11 @@ function renderQuickFilters() {
     const title = document.createElement("span"); title.className = "lg-title"; title.textContent = d.label.toUpperCase() + " — CLICK TO FILTER"; row.appendChild(title);
     const set = filters[d.key] || new Set();
     vals.forEach(name => {
+      const wrap = document.createElement("span"); wrap.className = "lg-wrap";
       const lg = document.createElement("span");
-      lg.className = "lg" + (set.has(name) ? " sel" : (set.size ? " off" : ""));
-      lg.title = set.has(name) ? "Remove from filter (or hover → only to isolate)" : "Add to filter (or hover → only to isolate)";
+      const isSel = set.has(name);
+      lg.className = "lg" + (isSel ? " sel" : (set.size ? " off" : ""));
+      lg.title = isSel ? "Click to remove " + name + " from the filter" : "Click to add " + name + " to the filter";
       lg.innerHTML = `<span class="dot" style="background:${d.color(name)}"></span>${esc(name)}`;
       lg.onclick = () => {
         if (!filters[d.key]) filters[d.key] = new Set();
@@ -6106,17 +6113,22 @@ function renderQuickFilters() {
         else filters[d.key].add(name);
         updateFilterBtn(); render();
       };
-      const only = document.createElement("button"); only.type = "button"; only.className = "lg-only"; only.textContent = "only"; only.title = "Show only " + name;
-      only.onclick = (e) => { e.stopPropagation(); filters[d.key] = new Set([name]); updateFilterBtn(); render(); };
-      lg.appendChild(only);
-      row.appendChild(lg);
+      // Sibling pill — "only" when this chip isn't in the filter (isolate to this value); "All" once it's
+      // been selected (clear the whole filter). Placed OUTSIDE the chip so clicking the chip's text can
+      // never land on the pill.
+      const btn = document.createElement("button"); btn.type = "button";
+      btn.className = "lg-only" + (isSel ? " is-all" : "");
+      btn.textContent = isSel ? "All" : "only";
+      btn.title = isSel ? "Clear every " + d.label.toLowerCase() + " filter" : "Show only " + name;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (isSel) delete filters[d.key];
+        else filters[d.key] = new Set([name]);
+        updateFilterBtn(); render();
+      };
+      wrap.appendChild(lg); wrap.appendChild(btn);
+      row.appendChild(wrap);
     });
-    // "All" is always available — reads "cleared" when nothing is filtered (muted), clears the filter when set.
-    const clear = document.createElement("span"); clear.className = "lg-clear"; clear.textContent = set.size ? "✕ All" : "All";
-    clear.title = set.size ? "Clear this filter (show every " + d.label.toLowerCase() + ")" : "Already showing every " + d.label.toLowerCase();
-    if (set.size) clear.onclick = () => { delete filters[d.key]; updateFilterBtn(); render(); };
-    else clear.style.opacity = ".4";
-    row.appendChild(clear);
     el.appendChild(row);
   });
 }
