@@ -73,10 +73,10 @@
   /* Only / All controls — a small pill appears next to each chip on hover. Not-selected chips show "only"
      (isolate to just this value); selected chips show "All" (clear the entire filter). The pill is a sibling
      of the chip (not a child) so clicking the chip text never accidentally hits the pill, and the pill
-     reserves its own space in the row so chip positions don't jump when hovered. */
+     disables pointer events when hidden so a stray click in that area never lands on an invisible button. */
   .qf-row .lg-wrap { display: inline-flex; align-items: center; gap: 4px; }
-  .qf-row .lg-only { font-size: 10px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; line-height: 1.5; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; white-space: nowrap; }
-  .qf-row .lg-wrap:hover .lg-only, .qf-row .lg-only:focus { opacity: .85; }
+  .qf-row .lg-only { font-size: 10px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; line-height: 1.5; color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .12s; white-space: nowrap; }
+  .qf-row .lg-wrap:hover .lg-only, .qf-row .lg-only:focus { opacity: .85; pointer-events: auto; }
   .qf-row .lg-only:hover { color: var(--text); border-color: var(--accent); opacity: 1; }
   .qf-row .lg-only.is-all { color: var(--accent); border-color: var(--accent); opacity: .7; }
   .qf-row .lg-only.is-all:hover { color: var(--text); opacity: 1; }
@@ -699,8 +699,8 @@
      cell so the label and count don't shift when it appears. Switches to "All" (clear filter) once the cell
      is in the filter, mirroring the quick-filter row semantics. */
   .planning-stat-cell { padding-right: 4px; }
-  .planning-stat-only { position: absolute; top: 2px; right: 3px; font-size: 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 1.3; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; white-space: nowrap; }
-  .planning-stat-cell:hover .planning-stat-only { opacity: .9; }
+  .planning-stat-only { position: absolute; top: 2px; right: 3px; font-size: 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 1.3; color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .12s; white-space: nowrap; }
+  .planning-stat-cell:hover .planning-stat-only { opacity: .9; pointer-events: auto; }
   .planning-stat-only:hover { color: var(--text); border-color: var(--accent); opacity: 1; }
   .planning-stat-only.is-all { color: var(--accent); border-color: var(--accent); }
   .planning-stat-label { color: var(--muted); text-transform: uppercase; letter-spacing: .3px; font-weight: 600; }
@@ -1769,8 +1769,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.17";
+const VERSION = "4.18";
 const CHANGELOG = [
+  "v4.18 — Click-to-filter now behaves identically everywhere. The invisible 'only/All' pill was still catching clicks in its reserved corner — clicking the cell body could silently land on the pill and isolate instead of toggling. Fixed by disabling pointer-events on the pill at rest; it only accepts clicks once the cell is hovered. Clicking an active cell (eg Live, Meowi) now reliably REMOVES that value from the filter set; click 'only' explicitly to isolate.",
   "v4.17 — Only/All control polish. (1) The pill now swaps from 'only' to 'All' once a chip is in the filter — clicking it clears the entire filter instead of trying to re-isolate. (2) Quick-filter pill moved OUTSIDE the chip (sibling, not child), so clicking the chip text can't accidentally hit the pill. The row-end 'All' chip is retired since every selected chip now carries its own 'All' affordance. (3) Planning rollup cells float the pill in their top-right corner on hover with reserved space, so the label/count no longer shift or crowd — the cells read cleanly again.",
   "v4.16 — Uniform Only / All control on every click-to-filter chip. Each chip (quick-filter rows at the top of the page AND Planning rollup cells) grows a small 'only' button on hover that isolates the filter to just that value, and every row now ends with an 'All' chip (muted when nothing's filtered, click to clear when active). Click the chip body still toggles that value in or out of the filter set — same as before. Behavior is now consistent everywhere: click = add/remove, 'only' = isolate, 'All' = clear.",
   "v4.15 — 🚀 Launch glow is now actually visible on calendar bars. The animated pulse was being suppressed and the outer bloom was clipped by the bar's overflow:hidden; restored the pulse, added a 6px outer glow, and unclipped launch-only bars so the glow can escape. Theme+Launch bars stay clipped (candy stripes still contained).",
