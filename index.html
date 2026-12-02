@@ -1768,8 +1768,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.19";
+const VERSION = "4.20";
 const CHANGELOG = [
+  "v4.20 — Click chip body = HIDE that value from the view. From an empty filter, everything is in the filtered set, so clicking Live removes Live (filter expands to every lane EXCEPT Live). Clicking Live again adds it back; once every value is back in, the filter collapses to empty. 'only' pill still isolates (A), 'All' pill still clears (C). Same semantics for top quick filters and Planning rollup cells. Supersedes v4.19 which was still ADD-on-click.",
   "v4.19 — Filter chip semantics locked in — same rules everywhere (top quick filters AND Planning rollups). (A) Clicking the 'only' pill always isolates the filter to just that value, regardless of whether the chip was already in the filter. (B) Clicking the chip BODY toggles that value in or out of the filter set — click Live when it's in the filter, it's removed; click it when it's not, it's added. (C) Clicking the row's 'All' pill clears every filter of that type. The 'All'/'only' swap on selected chips (v4.17) is retired — pill is always 'only', All lives at the row end.",
   "v4.18 — Click-to-filter now behaves identically everywhere. The invisible 'only/All' pill was still catching clicks in its reserved corner — clicking the cell body could silently land on the pill and isolate instead of toggling. Fixed by disabling pointer-events on the pill at rest; it only accepts clicks once the cell is hovered. Clicking an active cell (eg Live, Meowi) now reliably REMOVES that value from the filter set; click 'only' explicitly to isolate.",
   "v4.17 — Only/All control polish. (1) The pill now swaps from 'only' to 'All' once a chip is in the filter — clicking it clears the entire filter instead of trying to re-isolate. (2) Quick-filter pill moved OUTSIDE the chip (sibling, not child), so clicking the chip text can't accidentally hit the pill. The row-end 'All' chip is retired since every selected chip now carries its own 'All' affordance. (3) Planning rollup cells float the pill in their top-right corner on hover with reserved space, so the label/count no longer shift or crowd — the cells read cleanly again.",
@@ -2683,6 +2684,35 @@ function cardDimValues(c, key) {
     return [fmtFieldValue(f, raw)];
   }
   return [];
+}
+// Every possible value for a filter dimension. Used for HIDE-on-click toggle (click a visible chip = remove
+// it from view). Filter rep stays include-list; empty filter still means "show all". Clicking Live when no
+// filter exists expands to filter = all-lanes-except-Live, which hides Live from the view.
+function allValuesForDim(key) {
+  if (key === "status") return statusList.map(s => s.name);
+  if (key === "brand") return brandsList.map(b => b.name);
+  if (key === "channel") return channelsList.map(c => c.name);
+  if (key === "owner") return peopleList.map(p => p.name);
+  if (key === "priority") return PRIORITIES.map(p => p.name);
+  if (key === "promotion") return allPromos();
+  if (key && key.indexOf("field:") === 0) {
+    const n = key.slice(6); const f = fieldByName(n);
+    const seen = new Set((f && f.options) || []);
+    cards.forEach(c => { const raw = (c.fields && c.fields[n]) || ""; (f && f.type === "multi" ? splitMulti(raw) : (raw ? [raw] : [])).forEach(v => seen.add(v)); });
+    return [...seen];
+  }
+  return [];
+}
+// Toggle a chip's visibility using HIDE/UNHIDE semantics. If the chip is currently SHOWN (in filter, or
+// filter empty), remove it from view; if hidden, show it again. Collapses back to no filter once every
+// value is shown again.
+function toggleChipVisibility(dimKey, fval) {
+  const allVals = allValuesForDim(dimKey);
+  const shown = (filters[dimKey] instanceof Set) ? new Set(filters[dimKey]) : new Set(allVals);
+  if (shown.has(fval)) shown.delete(fval); else shown.add(fval);
+  const everyoneShown = allVals.length && allVals.every(v => shown.has(v));
+  if (everyoneShown || !shown.size && !allVals.length) delete filters[dimKey];
+  else filters[dimKey] = shown;
 }
 // Color used to tint a value within a dimension's rollup grid. Fall back to muted for dims without a palette.
 function dimValueColor(key, val) {
@@ -4797,10 +4827,8 @@ function buildPlanningRollup(dimKey, list, enabledLanes, sprintPredicate, bl) {
         // (A) "only" always isolates to this value.
         filters[filterKey] = new Set([fval]);
       } else {
-        // (B) Cell body toggles this value in or out of the filter set.
-        if (!(filters[filterKey] instanceof Set)) filters[filterKey] = new Set();
-        if (filters[filterKey].has(fval)) { filters[filterKey].delete(fval); if (!filters[filterKey].size) delete filters[filterKey]; }
-        else filters[filterKey].add(fval);
+        // (B) Cell body toggles this value's visibility in the view (hide if currently shown; unhide if hidden).
+        toggleChipVisibility(filterKey, fval);
       }
       updateFilterBtn && updateFilterBtn(); render();
     };
@@ -6114,12 +6142,7 @@ function renderQuickFilters() {
       lg.className = "lg" + (isSel ? " sel" : (set.size ? " off" : ""));
       lg.title = isSel ? "Click to remove " + name + " from the filter" : "Click to add " + name + " to the filter";
       lg.innerHTML = `<span class="dot" style="background:${d.color(name)}"></span>${esc(name)}`;
-      lg.onclick = () => {
-        if (!filters[d.key]) filters[d.key] = new Set();
-        if (filters[d.key].has(name)) { filters[d.key].delete(name); if (!filters[d.key].size) delete filters[d.key]; }
-        else filters[d.key].add(name);
-        updateFilterBtn(); render();
-      };
+      lg.onclick = () => { toggleChipVisibility(d.key, name); updateFilterBtn(); render(); };
       // Sibling pill — ALWAYS isolates to just this value. "All" (row-level) handles clearing.
       const btn = document.createElement("button"); btn.type = "button"; btn.className = "lg-only";
       btn.textContent = "only"; btn.title = "Show only " + name;
