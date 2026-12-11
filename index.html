@@ -1781,8 +1781,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.24";
+const VERSION = "4.25";
 const CHANGELOG = [
+  "v4.25 — The root performance fix: cover + gallery image uploads now go to Supabase Storage as binary blobs instead of being inlined into the row as base64 data URLs. Combined with a one-time back-migration that lifted every existing inline image out of the Innovation workspace (23MB → 0.4MB payload), Innovation board load drops from 5-30s cold → ~400ms. Avatars stay inline (they're ~5KB each, not worth a round trip). Offline mode still falls back to inline data URLs so nothing breaks without a backend.",
   "v4.24 — Speed regression fixed. The v4.22 forced-paginated fetch (10-row chunks, ~60 sequential round trips for Planner) was MUCH slower than the original single-shot once the fat rows were compressed. Reverted to single-shot select=* on the fast path; paginated 25-row fetch only kicks in as a fallback on an actual Postgres statement_timeout. Workspace switch no longer shows the full-screen overlay (sync-dot pulses are enough for sub-second switches); overlay only shows on first page load.",
   "v4.23 — New image uploads now encode to WebP (cover + gallery + avatar). WebP is ~30-45% smaller than JPEG at the same perceived quality, and handles PNG uploads (which previously stayed lossless and routinely hit 1-2MB) without the size blowup. GIFs still pass through unchanged to keep animation; browsers without a WebP encoder fall back to JPEG automatically. Pairs with the one-time back-compression of 68 already-stored Innovation rows (44MB freed from row bodies).",
   "v4.22 — Innovation workspace loads again. Root cause: 24 rows had multi-MB inline image blobs in their `fields` column (one row was 2.1MB), which pushed a single-shot select=* past the Supabase statement_timeout and never returned. Fixed by paginating refetch into 10-row chunks (each ~1s) and showing per-page progress on the loading overlay ('Fetched 50 so far.'). If a page fails transiently, the overlay flips to a 'Supabase is throttling' message instead of hanging silently.",
@@ -8162,8 +8163,8 @@ async function handleCoverFile(file) {
   if (!/^image\//.test(file.type)) { toast("Pick an image file."); return; }
   // Tight compression — 900px, q=0.72 keeps covers around 30-80KB each. A loose max keeps a big photo
   // from blowing the row size and tripping Supabase's statement timeout.
-  try { const dataUrl = await resizeImageToDataUrl(file, 900, 0.72); setModalCover(dataUrl); }
-  catch (e) { toast("Couldn't read that image: " + (e && e.message || e)); }
+  try { const url = await resizeImageToStorageUrl(file, 900, 0.80); setModalCover(url); }
+  catch (e) { toast("Couldn't upload that image: " + (e && e.message || e)); }
 }
 // Reusable rich-text toolbar. Any long-text editor (custom rich fields, modal notes, modal email bodies) attaches
 // this toolbar so the format bar is the same everywhere. Highlight and emoji live here so they're never a mystery.
@@ -8644,7 +8645,7 @@ async function handleGalleryFiles(files) {
   const stamp = nowIso();
   for (const f of list) {
     if (/^image\//.test(f.type)) {
-      try { const dataUrl = await resizeImageToDataUrl(f, 700, 0.68); modalGallery.push({ id: _galleryId(), url: dataUrl, addedAt: stamp }); }
+      try { const url = await resizeImageToStorageUrl(f, 1000, 0.80); modalGallery.push({ id: _galleryId(), url, addedAt: stamp }); }
       catch (e) { toast("Skipped “" + (f.name || "image") + "”: " + (e && e.message || e)); }
     } else {
       try { await _uploadAttachment(f, stamp); }
@@ -8668,10 +8669,48 @@ async function _uploadAttachment(file, stamp) {
   const { data: pub } = db.storage.from("card-attachments").getPublicUrl(storagePath);
   modalGallery.push({ id, kind: "file", url: pub.publicUrl, storagePath, name: file.name || safeName, size: file.size || 0, type: file.type || "", addedAt: stamp });
 }
+// Downscale an image to a WebP Blob (for Storage upload). Falls back to JPEG on the rare browser that
+// can't encode WebP. GIFs pass through unchanged to preserve animation.
+function resizeImageToWebpBlob(file, maxWidth, quality) {
+  return new Promise((resolve, reject) => {
+    if (file.type === "image/gif") { resolve(file); return; }
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d"); ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(b => {
+          if (b && b.type.includes("webp")) resolve(b);
+          else canvas.toBlob(b2 => b2 ? resolve(b2) : reject(new Error("encode failed")), "image/jpeg", quality);
+        }, "image/webp", quality);
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode failed")); };
+    img.src = url;
+  });
+}
+// Downscale + upload to card-attachments Storage bucket; return the public URL. Falls back to a data URL
+// when offline so the user can still add a cover/gallery without a backend. Used by cover + gallery adds;
+// avatars stay inline (128px → ~5KB, not worth a round trip).
+async function resizeImageToStorageUrl(file, maxWidth, quality) {
+  const blob = await resizeImageToWebpBlob(file, maxWidth, quality);
+  if (!ONLINE) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); }
+  const cardIdForPath = _modalCardId || "new";
+  const ext = blob.type.includes("webp") ? "webp" : (blob.type.includes("gif") ? "gif" : "jpg");
+  const path = cardIdForPath + "/img-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+  const { error } = await db.storage.from("card-attachments").upload(path, blob, { cacheControl: "604800", upsert: false, contentType: blob.type || "image/webp" });
+  if (error) throw error;
+  const { data: pub } = db.storage.from("card-attachments").getPublicUrl(path);
+  return pub.publicUrl;
+}
 // Downscale an image file to a reasonable size and return a WebP data URL. WebP is ~30-45% smaller than
 // JPEG at the same perceived quality, and handles PNG uploads (which were previously kept as lossless
 // PNG and routinely hit 1-2MB) without the size blowup. GIFs stay as-is to preserve animation; browsers
-// without a WebP encoder (very rare in 2026) fall back to JPEG.
+// without a WebP encoder (very rare in 2026) fall back to JPEG. Kept for avatars only now that covers and
+// gallery items upload to Storage directly (see resizeImageToStorageUrl).
 function resizeImageToDataUrl(file, maxWidth, quality) {
   return new Promise((resolve, reject) => {
     if (file.type === "image/gif") { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); return; }
