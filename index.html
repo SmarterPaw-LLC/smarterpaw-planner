@@ -1781,8 +1781,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.21";
+const VERSION = "4.22";
 const CHANGELOG = [
+  "v4.22 — Innovation workspace loads again. Root cause: 24 rows had multi-MB inline image blobs in their `fields` column (one row was 2.1MB), which pushed a single-shot select=* past the Supabase statement_timeout and never returned. Fixed by paginating refetch into 10-row chunks (each ~1s) and showing per-page progress on the loading overlay ('Fetched 50 so far.'). If a page fails transiently, the overlay flips to a 'Supabase is throttling' message instead of hanging silently.",
   "v4.21 — Loading state is now obvious. A full-screen overlay (blurred backdrop + spinner + 'Loading <workspace>…') shows on initial page load and on every workspace switch, so it's clear the app is working instead of just showing empty columns. Starts visible in the HTML (before any JS runs) and hides once cards + lists have landed. Replaces the easy-to-miss tiny sync chip as the primary loading signal.",
   "v4.20 — Click chip body = HIDE that value from the view. From an empty filter, everything is in the filtered set, so clicking Live removes Live (filter expands to every lane EXCEPT Live). Clicking Live again adds it back; once every value is back in, the filter collapses to empty. 'only' pill still isolates (A), 'All' pill still clears (C). Same semantics for top quick filters and Planning rollup cells. Supersedes v4.19 which was still ADD-on-click.",
   "v4.19 — Filter chip semantics locked in — same rules everywhere (top quick filters AND Planning rollups). (A) Clicking the 'only' pill always isolates the filter to just that value, regardless of whether the chip was already in the filter. (B) Clicking the chip BODY toggles that value in or out of the filter set — click Live when it's in the filter, it's removed; click it when it's not, it's added. (C) Clicking the row's 'All' pill clears every filter of that type. The 'All'/'only' swap on selected chips (v4.17) is retired — pill is always 'only', All lives at the row end.",
@@ -3463,27 +3464,46 @@ async function _withRetry(fn, attempts) {
   }
   return last;
 }
+// Paginated fetch — some Innovation rows have multi-MB inline image data in `fields`, which pushes a
+// select=* over the Postgres statement_timeout when fetched in one shot (observed on Supabase free-tier,
+// ~14s). Chunked requests of 10 rows each stay well under the timeout and let us render incrementally.
 async function refetch() {
   if (!ONLINE) { cards = loadLocal(); render(); return; }
   const wsAtCall = currentWorkspace;
-  let { data, error } = await _withRetry(() => wsEq(db.from("deliverables").select("*")).order("created_at", { ascending: true }), 3);
-  if (wsAtCall !== currentWorkspace) return;   // workspace switched mid-flight — discard stale response
-  if (error && isColumnMissingError(error)) {
-    WS_COL_MISSING = true;
-    toast("Run supabase/migrations/0007_workspaces.sql — workspaces are degraded until then.");
-    ({ data, error } = await _withRetry(() => db.from("deliverables").select("*").order("created_at", { ascending: true }), 3));
-    if (wsAtCall !== currentWorkspace) return;
+  const PAGE = 10;
+  const MAX_PAGES = 400;   // hard safety ceiling (4,000 rows) so a bad id column can't loop forever
+  const collected = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const off = page * PAGE;
+    let { data, error } = await _withRetry(() => wsEq(db.from("deliverables").select("*")).order("created_at", { ascending: true }).range(off, off + PAGE - 1), 3);
+    if (wsAtCall !== currentWorkspace) return;   // workspace switched mid-flight — discard
+    if (error && isColumnMissingError(error)) {
+      WS_COL_MISSING = true;
+      toast("Run supabase/migrations/0007_workspaces.sql — workspaces are degraded until then.");
+      ({ data, error } = await _withRetry(() => db.from("deliverables").select("*").order("created_at", { ascending: true }).range(off, off + PAGE - 1), 3));
+      if (wsAtCall !== currentWorkspace) return;
+    }
+    if (error) {
+      _lastLoadError = error;
+      const msg = (error.message || "") + " " + (error.code || "");
+      const transient = /timeout|canceling statement|upstream|gateway|network|fetch|503|502|504/i.test(msg);
+      if (transient) {
+        console.warn("refetch: transient error on page " + page + " — keeping " + collected.length + " cards loaded so far:", error);
+        showLoadingOverlay("Supabase is throttling. Loaded " + collected.length + " cards.", "Will keep retrying in the background; cached cards shown.");
+      } else {
+        toast("Load failed: " + error.message);
+      }
+      break;
+    }
+    if (!data || !data.length) break;   // past the end
+    collected.push(...data);
+    // Surface progress on the loading overlay so Jason sees it's working even on a slow link.
+    showLoadingOverlay("Loading cards…", "Fetched " + collected.length + " so far.");
+    if (data.length < PAGE) break;      // short page = done
   }
-  if (error) {
-    _lastLoadError = error;
-    // Transient (statement timeout, 5xx, network): keep the cached board rather than clearing to zero.
-    const msg = (error.message || "") + " " + (error.code || "");
-    const transient = /timeout|canceling statement|upstream|gateway|network|fetch|503|502|504/i.test(msg);
-    if (transient) { console.warn("refetch: transient error — keeping cached cards:", error); return; }
-    toast("Load failed: " + error.message); return;
-  }
-  _lastLoadError = null;
-  cards = data.map(r => ({ id: r.id, title: r.title, brand: r.brand, channel: r.channel,
+  _lastLoadError = _lastLoadError || null;
+  if (!collected.length && _lastLoadError) return;   // keep cached cards on hard failure
+  cards = collected.map(r => ({ id: r.id, title: r.title, brand: r.brand, channel: r.channel,
     owner: r.owner || "", due: r.due || "", end: r.end_date || "", status: r.status, notes: r.notes || "",
     fields: r.fields || {}, createdAt: r.created_at || "" }));
   render();
