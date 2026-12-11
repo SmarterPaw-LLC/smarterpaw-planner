@@ -1781,8 +1781,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.23";
+const VERSION = "4.24";
 const CHANGELOG = [
+  "v4.24 — Speed regression fixed. The v4.22 forced-paginated fetch (10-row chunks, ~60 sequential round trips for Planner) was MUCH slower than the original single-shot once the fat rows were compressed. Reverted to single-shot select=* on the fast path; paginated 25-row fetch only kicks in as a fallback on an actual Postgres statement_timeout. Workspace switch no longer shows the full-screen overlay (sync-dot pulses are enough for sub-second switches); overlay only shows on first page load.",
   "v4.23 — New image uploads now encode to WebP (cover + gallery + avatar). WebP is ~30-45% smaller than JPEG at the same perceived quality, and handles PNG uploads (which previously stayed lossless and routinely hit 1-2MB) without the size blowup. GIFs still pass through unchanged to keep animation; browsers without a WebP encoder fall back to JPEG automatically. Pairs with the one-time back-compression of 68 already-stored Innovation rows (44MB freed from row bodies).",
   "v4.22 — Innovation workspace loads again. Root cause: 24 rows had multi-MB inline image blobs in their `fields` column (one row was 2.1MB), which pushed a single-shot select=* past the Supabase statement_timeout and never returned. Fixed by paginating refetch into 10-row chunks (each ~1s) and showing per-page progress on the loading overlay ('Fetched 50 so far.'). If a page fails transiently, the overlay flips to a 'Supabase is throttling' message instead of hanging silently.",
   "v4.21 — Loading state is now obvious. A full-screen overlay (blurred backdrop + spinner + 'Loading <workspace>…') shows on initial page load and on every workspace switch, so it's clear the app is working instead of just showing empty columns. Starts visible in the HTML (before any JS runs) and hides once cards + lists have landed. Replaces the easy-to-miss tiny sync chip as the primary loading signal.",
@@ -3191,7 +3192,6 @@ async function switchWorkspace(id, force) {
   cards = [];
   const wsName = (wsDef() && wsDef().name) || id;
   setSyncState("loading", "Loading " + wsName + "…");
-  showLoadingOverlay("Loading " + wsName + "…", "Fetching every card in this workspace.");
   render();
   _lastLoadError = null;
   await loadLists();
@@ -3205,7 +3205,6 @@ async function switchWorkspace(id, force) {
   } else {
     setSyncState("live");
   }
-  hideLoadingOverlay();
   const cs = document.getElementById("colorBy"); if (cs) cs.value = colorBy;
   render();
 }
@@ -3465,46 +3464,50 @@ async function _withRetry(fn, attempts) {
   }
   return last;
 }
-// Paginated fetch — some Innovation rows have multi-MB inline image data in `fields`, which pushes a
-// select=* over the Postgres statement_timeout when fetched in one shot (observed on Supabase free-tier,
-// ~14s). Chunked requests of 10 rows each stay well under the timeout and let us render incrementally.
+// Fetch all deliverables for the current workspace. Fast path is a single select=* (sub-second once rows
+// are lean). On a Postgres statement_timeout (seen on Supabase free tier when any row balloons past a few
+// hundred KB), falls back to paginated 25-row chunks so the load still completes.
 async function refetch() {
   if (!ONLINE) { cards = loadLocal(); render(); return; }
   const wsAtCall = currentWorkspace;
-  const PAGE = 10;
-  const MAX_PAGES = 400;   // hard safety ceiling (4,000 rows) so a bad id column can't loop forever
-  const collected = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const off = page * PAGE;
-    let { data, error } = await _withRetry(() => wsEq(db.from("deliverables").select("*")).order("created_at", { ascending: true }).range(off, off + PAGE - 1), 3);
-    if (wsAtCall !== currentWorkspace) return;   // workspace switched mid-flight — discard
-    if (error && isColumnMissingError(error)) {
-      WS_COL_MISSING = true;
-      toast("Run supabase/migrations/0007_workspaces.sql — workspaces are degraded until then.");
-      ({ data, error } = await _withRetry(() => db.from("deliverables").select("*").order("created_at", { ascending: true }).range(off, off + PAGE - 1), 3));
-      if (wsAtCall !== currentWorkspace) return;
-    }
-    if (error) {
-      _lastLoadError = error;
-      const msg = (error.message || "") + " " + (error.code || "");
-      const transient = /timeout|canceling statement|upstream|gateway|network|fetch|503|502|504/i.test(msg);
-      if (transient) {
-        console.warn("refetch: transient error on page " + page + " — keeping " + collected.length + " cards loaded so far:", error);
-        showLoadingOverlay("Supabase is throttling. Loaded " + collected.length + " cards.", "Will keep retrying in the background; cached cards shown.");
-      } else {
-        toast("Load failed: " + error.message);
-      }
-      break;
-    }
-    if (!data || !data.length) break;   // past the end
-    collected.push(...data);
-    // Surface progress on the loading overlay so Jason sees it's working even on a slow link.
-    showLoadingOverlay("Loading cards…", "Fetched " + collected.length + " so far.");
-    if (data.length < PAGE) break;      // short page = done
+  const isTimeout = (e) => e && /timeout|canceling statement|504|upstream|gateway/i.test((e.message || "") + " " + (e.code || ""));
+  // Fast path: one shot.
+  let { data, error } = await _withRetry(() => wsEq(db.from("deliverables").select("*")).order("created_at", { ascending: true }), 2);
+  if (wsAtCall !== currentWorkspace) return;
+  if (error && isColumnMissingError(error)) {
+    WS_COL_MISSING = true;
+    toast("Run supabase/migrations/0007_workspaces.sql — workspaces are degraded until then.");
+    ({ data, error } = await _withRetry(() => db.from("deliverables").select("*").order("created_at", { ascending: true }), 2));
+    if (wsAtCall !== currentWorkspace) return;
   }
-  _lastLoadError = _lastLoadError || null;
-  if (!collected.length && _lastLoadError) return;   // keep cached cards on hard failure
-  cards = collected.map(r => ({ id: r.id, title: r.title, brand: r.brand, channel: r.channel,
+  // Fallback: paginated fetch (only triggered on statement-timeout — otherwise permanent errors fall through).
+  if (error && isTimeout(error)) {
+    console.warn("refetch: single-shot timed out, falling back to paginated fetch:", error.message);
+    const PAGE = 25, MAX_PAGES = 400;
+    const collected = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const off = page * PAGE;
+      const q = WS_COL_MISSING
+        ? db.from("deliverables").select("*").order("created_at", { ascending: true }).range(off, off + PAGE - 1)
+        : wsEq(db.from("deliverables").select("*")).order("created_at", { ascending: true }).range(off, off + PAGE - 1);
+      const r = await _withRetry(() => q, 3);
+      if (wsAtCall !== currentWorkspace) return;
+      if (r.error) { _lastLoadError = r.error; if (!collected.length) toast("Load failed: " + r.error.message); break; }
+      if (!r.data || !r.data.length) break;
+      collected.push(...r.data);
+      showLoadingOverlay("Loading cards…", "Fetched " + collected.length + " so far (paginated fallback).");
+      if (r.data.length < PAGE) break;
+    }
+    if (!collected.length) return;
+    data = collected; error = null;
+  }
+  if (error) {
+    _lastLoadError = error;
+    toast("Load failed: " + error.message);
+    return;
+  }
+  _lastLoadError = null;
+  cards = data.map(r => ({ id: r.id, title: r.title, brand: r.brand, channel: r.channel,
     owner: r.owner || "", due: r.due || "", end: r.end_date || "", status: r.status, notes: r.notes || "",
     fields: r.fields || {}, createdAt: r.created_at || "" }));
   render();
