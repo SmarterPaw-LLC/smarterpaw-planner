@@ -49,6 +49,18 @@
   .status-dot.error { color: var(--danger, #ef4444); cursor: pointer; }
   .status-dot.error .d { background: var(--danger, #ef4444); box-shadow: 0 0 6px var(--danger, #ef4444); }
   @keyframes syncPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  /* Prominent loading overlay — shown during the initial page load and during workspace switches so it's
+     obvious the app is working. The tiny sync-dot chip is easy to miss; this covers the empty board area
+     with a pulsing message so the user knows something is happening. */
+  #loadingOverlay { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; background: rgba(15, 15, 20, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); pointer-events: all; }
+  :root[data-theme="light"] #loadingOverlay { background: rgba(255, 255, 255, .65); }
+  #loadingOverlay.on { display: flex; }
+  #loadingOverlay .lo-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 40px; box-shadow: 0 10px 40px rgba(0,0,0,.35); display: flex; align-items: center; gap: 18px; min-width: 280px; }
+  #loadingOverlay .lo-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: loSpin .9s linear infinite; }
+  @keyframes loSpin { to { transform: rotate(360deg); } }
+  #loadingOverlay .lo-text { display: flex; flex-direction: column; gap: 2px; }
+  #loadingOverlay .lo-title { font-weight: 700; font-size: 15px; color: var(--text); }
+  #loadingOverlay .lo-sub { font-size: 12px; color: var(--muted); }
   .toolbar, .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2);
     color: var(--text); padding: 7px 12px; border-radius: 8px; transition: .12s; }
@@ -1273,6 +1285,7 @@
 </style>
 </head>
 <body>
+<div id="loadingOverlay" class="on"><div class="lo-card"><div class="lo-spin"></div><div class="lo-text"><div class="lo-title" id="loadingOverlayTitle">Loading…</div><div class="lo-sub" id="loadingOverlaySub">Fetching your board</div></div></div></div>
 <header>
   <div class="brand-title">Smarter<span>Paw</span></div>
   <select id="workspaceSelect" class="user-btn ws-btn" title="Switch workspace"></select>
@@ -1768,8 +1781,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.20";
+const VERSION = "4.21";
 const CHANGELOG = [
+  "v4.21 — Loading state is now obvious. A full-screen overlay (blurred backdrop + spinner + 'Loading <workspace>…') shows on initial page load and on every workspace switch, so it's clear the app is working instead of just showing empty columns. Starts visible in the HTML (before any JS runs) and hides once cards + lists have landed. Replaces the easy-to-miss tiny sync chip as the primary loading signal.",
   "v4.20 — Click chip body = HIDE that value from the view. From an empty filter, everything is in the filtered set, so clicking Live removes Live (filter expands to every lane EXCEPT Live). Clicking Live again adds it back; once every value is back in, the filter collapses to empty. 'only' pill still isolates (A), 'All' pill still clears (C). Same semantics for top quick filters and Planning rollup cells. Supersedes v4.19 which was still ADD-on-click.",
   "v4.19 — Filter chip semantics locked in — same rules everywhere (top quick filters AND Planning rollups). (A) Clicking the 'only' pill always isolates the filter to just that value, regardless of whether the chip was already in the filter. (B) Clicking the chip BODY toggles that value in or out of the filter set — click Live when it's in the filter, it's removed; click it when it's not, it's added. (C) Clicking the row's 'All' pill clears every filter of that type. The 'All'/'only' swap on selected chips (v4.17) is retired — pill is always 'only', All lives at the row end.",
   "v4.18 — Click-to-filter now behaves identically everywhere. The invisible 'only/All' pill was still catching clicks in its reserved corner — clicking the cell body could silently land on the pill and isolate instead of toggling. Fixed by disabling pointer-events on the pill at rest; it only accepts clicks once the cell is hovered. Clicking an active cell (eg Live, Meowi) now reliably REMOVES that value from the filter set; click 'only' explicitly to isolate.",
@@ -3175,6 +3189,7 @@ async function switchWorkspace(id, force) {
   cards = [];
   const wsName = (wsDef() && wsDef().name) || id;
   setSyncState("loading", "Loading " + wsName + "…");
+  showLoadingOverlay("Loading " + wsName + "…", "Fetching every card in this workspace.");
   render();
   _lastLoadError = null;
   await loadLists();
@@ -3188,6 +3203,7 @@ async function switchWorkspace(id, force) {
   } else {
     setSyncState("live");
   }
+  hideLoadingOverlay();
   const cs = document.getElementById("colorBy"); if (cs) cs.value = colorBy;
   render();
 }
@@ -9683,6 +9699,17 @@ function setSyncUI() {
 // Transient sync-dot state. Used so a workspace switch is visibly "loading" (blue pulsing) and a failed load
 // is visibly "error" (red, click to retry) — instead of the previous silent toast-then-leave-stale-cards path.
 let _syncErrorRetry = null;
+// Prominent full-screen overlay for loads the tiny sync chip can't convey. Called at init start + on every
+// workspace switch; hidden once data has arrived (or the error state makes the sync chip the source of truth).
+function showLoadingOverlay(title, sub) {
+  const el = document.getElementById("loadingOverlay"); if (!el) return;
+  const t = document.getElementById("loadingOverlayTitle"); if (t) t.textContent = title || "Loading…";
+  const s = document.getElementById("loadingOverlaySub"); if (s) s.textContent = sub || "";
+  el.classList.add("on");
+}
+function hideLoadingOverlay() {
+  const el = document.getElementById("loadingOverlay"); if (el) el.classList.remove("on");
+}
 function setSyncState(state, text, retryFn) {
   const el = document.getElementById("syncStatus"); if (!el) return;
   el.classList.remove("live", "local", "loading", "error");
@@ -9835,6 +9862,8 @@ async function init() {
       try { const raw = JSON.parse(localStorage.getItem(wsKey("planner-planning-lanes")) || "null"); planningLanes = Array.isArray(raw) ? new Set(raw) : null; } catch (e) { planningLanes = null; }
     }
   } catch (e) {}
+  const _wsName = (wsDef() && wsDef().name) || currentWorkspace;
+  showLoadingOverlay("Loading " + _wsName + "…", "Connecting to Supabase and fetching every card.");
   await loadLists();
   await maybeMigrateBacklogTodo();   // one-time: rename Backlog→To Do + add new Backlog lane w/ special semantics
   readUrl();   // restore view + filters from the URL so a bookmarked link reopens the same view
@@ -9881,6 +9910,7 @@ async function init() {
   await maybeMigrateInnovationYear2027();
   await maybeMigrateUrlFieldsToLink();
   setView(view);   // apply restored view (container visibility + active toggle)
+  hideLoadingOverlay();
   // Shareable card link: if the fast-path above didn't already pop the modal (offline, or the single-row
   // fetch missed), try again now that `cards` is fully loaded. If the id can't be found (deleted, wrong
   // workspace, bad link) we toast and leave the view intact.
