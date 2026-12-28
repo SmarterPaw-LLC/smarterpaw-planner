@@ -1263,6 +1263,68 @@
     body.hdr-collapsed header > .toolbar,
     body.hdr-collapsed #quickFilters { display: none; }
   }
+
+  /* ── Mobile view ─────────────────────────────────────────────── */
+  #mobile { display: none; flex-direction: column; flex: 1; min-height: 0; background: var(--bg); overflow: hidden; }
+  #mobile .mv-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  #mobile .mv-head .mv-title { font-weight: 700; font-size: 15px; color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobile .mv-head .mv-group-seg { display: inline-flex; gap: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #mobile .mv-head .mv-group-seg button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 12px; padding: 6px 10px; cursor: pointer; }
+  #mobile .mv-head .mv-group-seg button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  #mobile .mv-filter { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto; }
+  #mobile .mv-filter .mvf-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }
+  #mobile .mv-filter .mvf-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #mobile .mv-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 0 100px; }
+  #mobile .mv-sec { padding: 0; }
+  #mobile .mv-sec-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  #mobile .mv-sec-head .mv-sec-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  #mobile .mv-sec-head .mv-sec-count { color: var(--muted); font-weight: 600; margin-left: auto; }
+  #mobile .mv-task { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  #mobile .mv-task:active { background: var(--panel-2); }
+  #mobile .mv-task .mv-t-check { flex: none; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; margin-top: 1px; }
+  #mobile .mv-task .mv-t-check.done { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; }
+  #mobile .mv-task .mv-t-body { flex: 1; min-width: 0; }
+  #mobile .mv-task .mv-t-title { font-size: 15px; line-height: 1.35; color: var(--text); word-break: break-word; }
+  #mobile .mv-task .mv-t-title.done { text-decoration: line-through; color: var(--muted); }
+  #mobile .mv-task .mv-t-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); align-items: center; }
+  #mobile .mv-task .mv-t-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 11px; }
+  #mobile .mv-task .mv-t-due.past { color: var(--danger); font-weight: 700; }
+  #mobile .mv-empty { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  /* Floating action button */
+  #mobile .mv-fab { position: fixed; right: 18px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; border: 0; font-size: 28px; line-height: 1; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.35); z-index: 20; display: flex; align-items: center; justify-content: center; }
+  #mobile .mv-fab:active { transform: scale(.94); }
+
+  /* Quick-add sheet */
+  #mobileQuickAdd { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 30; align-items: flex-end; }
+  #mobileQuickAdd.on { display: flex; }
+  #mobileQuickAdd .mqa-sheet { background: var(--panel); width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  #mobileQuickAdd .mqa-head { display: flex; align-items: center; gap: 10px; }
+  #mobileQuickAdd .mqa-head h3 { margin: 0; font-size: 16px; color: var(--text); flex: 1; }
+  #mobileQuickAdd .mqa-head .mqa-x { background: transparent; border: 0; font-size: 22px; color: var(--muted); cursor: pointer; }
+  #mobileQuickAdd textarea { width: 100%; min-height: 72px; padding: 12px; font-size: 16px; font-family: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); resize: vertical; box-sizing: border-box; }
+  #mobileQuickAdd .mqa-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #mobileQuickAdd .mqa-row select { flex: 1; min-width: 44%; padding: 10px; font-size: 14px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 8px; }
+  #mobileQuickAdd .mqa-row input[type=date] { flex: 1; min-width: 44%; padding: 10px; font-size: 14px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 8px; }
+  #mobileQuickAdd .mqa-footer { display: flex; gap: 8px; margin-top: 4px; }
+  #mobileQuickAdd .mqa-footer button { flex: 1; padding: 12px; font-size: 15px; font-weight: 600; border-radius: 8px; border: 0; cursor: pointer; }
+  #mobileQuickAdd .mqa-cancel { background: var(--panel-2); color: var(--text); border: 1px solid var(--line) !important; }
+  #mobileQuickAdd .mqa-save { background: var(--accent); color: #fff; }
+
+  /* When mobile view is active, hide the desktop chrome that'd compete for space. */
+  body.mobile-active #quickFilters,
+  body.mobile-active #activeFilters,
+  body.mobile-active header .toolbar,
+  body.mobile-active #viewToggle,
+  body.mobile-active #addBtn,
+  body.mobile-active #headerCollapse { display: none !important; }
+  body.mobile-active header { padding: 10px 12px; }
+  body.mobile-active header > .search { flex: 1 1 100%; max-width: none; }
+
+  /* The mobile button itself: hidden until viewport is narrow OR user toggled it on. */
+  #mobileToggleBtn { display: none; }
+  @media (max-width: 760px) { #mobileToggleBtn { display: inline-flex; } }
+  body.mobile-prefer-wide #mobileToggleBtn { display: inline-flex; }
   /* ── Print / Export-as-PDF: show only the active view, fully expanded ── */
   #printHeader { display: none; }
   @media print {
@@ -1294,6 +1356,7 @@
   <button id="userBtn" class="user-btn" title="Filter to your work (click to change)">You: <b id="userBtnName">All</b> ▾</button>
   <button id="alertsBtn" class="user-btn" title="Toggle filter to red-alert cards only. The number is how many are currently flagged.">🚨 <span id="alertsBtnCount">0 alerts</span></button>
   <div class="seg" id="viewToggle"><button data-v="board" class="active">Board</button><button data-v="calendar">Calendar</button><button data-v="grid">Grid</button><button data-v="list">List</button><button data-v="gallery">Gallery</button><button data-v="notes">Notes</button><button data-v="planning">📋 Planning</button></div>
+  <button id="mobileToggleBtn" class="user-btn" title="Toggle mobile view">📱 Mobile</button>
   <button class="primary orange" id="addBtn">+ Deliverable</button>
   <div class="header-spacer"></div>
   <input class="search" id="search" placeholder="Search…" />
@@ -1395,6 +1458,41 @@
 <div id="list"></div>
 <div id="gallery"></div>
 <div id="notes"></div>
+<div id="mobile">
+  <div class="mv-head">
+    <div class="mv-title" id="mvTitle">Tasks</div>
+    <div class="mv-group-seg" id="mvGroupSeg">
+      <button data-g="status" class="active">Lane</button>
+      <button data-g="sprint">Week</button>
+      <button data-g="owner">Owner</button>
+    </div>
+  </div>
+  <div class="mv-filter" id="mvFilter"></div>
+  <div class="mv-body" id="mvBody"></div>
+  <button class="mv-fab" id="mvFab" title="Quick add" aria-label="Quick add">+</button>
+</div>
+<div id="mobileQuickAdd">
+  <div class="mqa-sheet">
+    <div class="mqa-head"><h3>Quick add</h3><button class="mqa-x" id="mqaX" aria-label="Close">×</button></div>
+    <textarea id="mqaTitle" placeholder="What needs to happen?" autocomplete="off"></textarea>
+    <div class="mqa-row">
+      <select id="mqaBrand"></select>
+      <select id="mqaChannel"></select>
+    </div>
+    <div class="mqa-row">
+      <select id="mqaStatus"></select>
+      <select id="mqaOwner"></select>
+    </div>
+    <div class="mqa-row">
+      <input type="date" id="mqaDue" title="Due date" />
+      <select id="mqaSprint" title="Sprint"></select>
+    </div>
+    <div class="mqa-footer">
+      <button class="mqa-cancel" id="mqaCancel">Cancel</button>
+      <button class="mqa-save" id="mqaSave">Add task</button>
+    </div>
+  </div>
+</div>
 <div id="planning">
   <div class="planning-controls" style="display:none">
     <!-- Legacy "SHOW LANES" row — kept in DOM for back-compat but hidden; lane filtering now happens by clicking
@@ -1781,8 +1879,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.26";
+const VERSION = "4.27";
 const CHANGELOG = [
+  "v4.27 — Mobile view. New view mode optimized for phone/tablet: single-column task feed, grouped by Lane / Week / Owner, with a sticky filter row (All · This week · Next week · Overdue) and a floating ＋ button that opens a quick-add sheet (title + brand + channel + lane + owner + due + sprint). Toggle button in the header reads 📱 Mobile / 🖥 Desktop; preference is remembered. Auto-switches ON for first-time visitors with a viewport under 760px.",
   "v4.26 — Subtask ⋯ expand toggle no longer shows on rows that already fit the three-line clamp. The 1px overflow tolerance was tripping on pixel-rounding alone, so the button appeared on 1-2 line subtasks and then vanished when clicked (nothing to expand). Raised the threshold to ~8px so the toggle only shows when there's real hidden content under the clamp.",
   "v4.25 — The root performance fix: cover + gallery image uploads now go to Supabase Storage as binary blobs instead of being inlined into the row as base64 data URLs. Combined with a one-time back-migration that lifted every existing inline image out of the Innovation workspace (23MB → 0.4MB payload), Innovation board load drops from 5-30s cold → ~400ms. Avatars stay inline (they're ~5KB each, not worth a round trip). Offline mode still falls back to inline data URLs so nothing breaks without a backend.",
   "v4.24 — Speed regression fixed. The v4.22 forced-paginated fetch (10-row chunks, ~60 sequential round trips for Planner) was MUCH slower than the original single-shot once the fat rows were compressed. Reverted to single-shot select=* on the fast path; paginated 25-row fetch only kicks in as a fallback on an actual Postgres statement_timeout. Workspace switch no longer shows the full-screen overlay (sync-dot pulses are enough for sub-second switches); overlay only shows on first page load.",
@@ -5111,6 +5210,7 @@ function render() {
   else if (view === "notes") renderNotesView();
   else if (view === "planning") renderSprintPlanning();
   else if (view === "gallery") renderGalleryView();
+  else if (view === "mobile") renderMobile();
   else renderBoard();
 }
 let listExpanded = new Set();   // task ids whose subtasks are expanded in the List view
@@ -6157,10 +6257,153 @@ function setView(v) {
   document.getElementById("gallery").style.display = v === "gallery" ? "flex" : "none";
   document.getElementById("notes").style.display = v === "notes" ? "flex" : "none";
   document.getElementById("planning").style.display = v === "planning" ? "flex" : "none";
+  document.getElementById("mobile").style.display = v === "mobile" ? "flex" : "none";
   document.getElementById("calSettingsBtn").style.display = "";   // Display config exists for every view (cards on Board/Cal/List, columns on Grid)
+  document.body.classList.toggle("mobile-active", v === "mobile");
+  // Mobile view hides the desktop chrome. Setting inline display (rather than relying on body.mobile-active CSS)
+  // avoids specificity fights with the many .seg / .toolbar / header rules that exist across viewport sizes.
+  const mobileOn = v === "mobile";
+  const chromeIds = ["viewToggle", "quickFilters", "activeFilters", "addBtn", "headerCollapse", "userBtn", "alertsBtn", "verBtn", "search"];
+  chromeIds.forEach(id => { const el = document.getElementById(id); if (el) el.style.display = mobileOn ? "none" : ""; });
+  const tbs = document.querySelectorAll("header > .toolbar");
+  tbs.forEach(el => { el.style.display = mobileOn ? "none" : ""; });
+  const mb = document.getElementById("mobileToggleBtn");
+  if (mb) mb.textContent = v === "mobile" ? "🖥 Desktop" : "📱 Mobile";
   document.querySelectorAll("#viewToggle button").forEach(b => b.classList.toggle("active", b.dataset.v === v));
   render();
 }
+// ── Mobile view ────────────────────────────────────────────────────
+let mobileGroup = localStorage.getItem("planner-mobile-group") || "status";
+function renderMobile() {
+  const body = document.getElementById("mvBody"); if (!body) return;
+  document.querySelectorAll("#mvGroupSeg button").forEach(b => b.classList.toggle("active", b.dataset.g === mobileGroup));
+  const titleEl = document.getElementById("mvTitle");
+  const sprintFilter = filters.sprint && filters.sprint.size ? [...filters.sprint].sort().join(", ") : "";
+  if (titleEl) titleEl.textContent = sprintFilter ? "Week " + sprintFilter : "All tasks";
+  renderMobileFilter();
+  body.innerHTML = "";
+  const items = visibleCards();
+  if (!items.length) { const e = document.createElement("div"); e.className = "mv-empty"; e.textContent = "No tasks here. Tap + to add one."; body.appendChild(e); return; }
+  // Group
+  const groups = new Map();
+  const groupKey = (c) => {
+    if (mobileGroup === "sprint") {
+      const focus = activeSprintFilterWeeks();
+      let spr = cardSprints(c);
+      if (focus.size && spr.some(s => focus.has(s))) spr = spr.filter(s => focus.has(s));
+      return spr.length ? spr : [""];
+    }
+    if (mobileGroup === "owner") { const o = splitOwners(c.owner); return o.length ? o : [""]; }
+    return [c.status || ""];
+  };
+  items.forEach(c => groupKey(c).forEach(k => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }));
+  // Order groups
+  let orderedKeys = [];
+  if (mobileGroup === "status") {
+    const laneOrder = statusList.map(s => s.name);
+    orderedKeys = laneOrder.filter(n => groups.has(n)).concat([...groups.keys()].filter(k => !laneOrder.includes(k)));
+  } else if (mobileGroup === "sprint") {
+    orderedKeys = [...groups.keys()].filter(k => k).sort().concat(groups.has("") ? [""] : []);
+  } else {
+    orderedKeys = peopleList.map(p => p.name).filter(n => groups.has(n)).concat([...groups.keys()].filter(k => k && !peopleList.some(p => p.name === k))).concat(groups.has("") ? [""] : []);
+  }
+  orderedKeys.forEach(k => {
+    const sec = document.createElement("div"); sec.className = "mv-sec";
+    const h = document.createElement("div"); h.className = "mv-sec-head";
+    if (mobileGroup === "status") { const dot = document.createElement("span"); dot.className = "mv-sec-dot"; dot.style.background = statusColor(k) || "#8aa"; h.appendChild(dot); }
+    const name = document.createElement("span"); name.textContent = k || (mobileGroup === "sprint" ? "No week" : mobileGroup === "owner" ? "Unassigned" : "No lane"); h.appendChild(name);
+    const n = document.createElement("span"); n.className = "mv-sec-count"; n.textContent = groups.get(k).length; h.appendChild(n);
+    sec.appendChild(h);
+    groups.get(k).forEach(c => sec.appendChild(mobileTaskEl(c)));
+    body.appendChild(sec);
+  });
+}
+function renderMobileFilter() {
+  const bar = document.getElementById("mvFilter"); if (!bar) return;
+  bar.innerHTML = "";
+  const thisWk = isoWeek(ymd(new Date()));
+  const nextWk = isoWeek(ymd(addDays(new Date(), 7)));
+  const chips = [
+    { label: "All", on: !filters.sprint || !filters.sprint.size, apply: () => { delete filters.sprint; } },
+    { label: "This week", on: filters.sprint && filters.sprint.size === 1 && filters.sprint.has(thisWk), apply: () => { filters.sprint = new Set([thisWk]); } },
+    { label: "Next week", on: filters.sprint && filters.sprint.size === 1 && filters.sprint.has(nextWk), apply: () => { filters.sprint = new Set([nextWk]); } },
+    { label: "Overdue", on: !!filterOverdue, apply: () => { filterOverdue = !filterOverdue; } },
+  ];
+  chips.forEach(c => {
+    const el = document.createElement("span"); el.className = "mvf-chip" + (c.on ? " active" : "");
+    el.textContent = c.label;
+    el.onclick = () => { c.apply(); updateFilterBtn(); render(); };
+    bar.appendChild(el);
+  });
+}
+function mobileTaskEl(c) {
+  const row = document.createElement("div"); row.className = "mv-task"; row.onclick = () => openModal(c);
+  const doneLane = (c.status || "").toLowerCase();
+  const done = doneLane === "done" || doneLane === "live" || doneLane === "shipped" || doneLane === "complete";
+  const chk = document.createElement("div"); chk.className = "mv-t-check" + (done ? " done" : ""); if (done) chk.textContent = "✓"; row.appendChild(chk);
+  const b = document.createElement("div"); b.className = "mv-t-body";
+  const t = document.createElement("div"); t.className = "mv-t-title" + (done ? " done" : ""); t.textContent = c.title || "(untitled)"; b.appendChild(t);
+  const meta = document.createElement("div"); meta.className = "mv-t-meta";
+  if (c.brand) { const sp = document.createElement("span"); sp.className = "mv-t-chip"; sp.style.background = brandColor(c.brand) || "#555"; sp.textContent = c.brand; meta.appendChild(sp); }
+  if (c.status && mobileGroup !== "status") { const sp = document.createElement("span"); sp.className = "mv-t-chip"; sp.style.background = statusColor(c.status) || "#555"; sp.textContent = c.status; meta.appendChild(sp); }
+  if (c.owner) { const sp = document.createElement("span"); sp.textContent = "👤 " + c.owner; meta.appendChild(sp); }
+  if (c.due) {
+    const sp = document.createElement("span"); sp.className = "mv-t-due";
+    const today = ymd(new Date());
+    if (!done && c.due < today) sp.classList.add("past");
+    sp.textContent = "📅 " + fmtDue(c.due);
+    meta.appendChild(sp);
+  }
+  const subs = cardSubtasks(c);
+  if (subs.length) { const sp = document.createElement("span"); const d = subs.filter(s => s.done).length; sp.textContent = "☐ " + d + "/" + subs.length; meta.appendChild(sp); }
+  b.appendChild(meta); row.appendChild(b);
+  return row;
+}
+// Quick-add sheet
+function openQuickAdd() {
+  const sheet = document.getElementById("mobileQuickAdd"); if (!sheet) return;
+  // Brand / channel / status / owner dropdowns — reuse current filter values as a sensible default.
+  const fillSel = (id, options, selected) => {
+    const sel = document.getElementById(id); sel.innerHTML = "";
+    options.forEach(o => { const opt = document.createElement("option"); opt.value = o.value; opt.textContent = o.label; if (o.value === selected) opt.selected = true; sel.appendChild(opt); });
+  };
+  const pickOne = (dim) => { const s = filters[dim]; return (s && s.size === 1) ? [...s][0] : ""; };
+  fillSel("mqaBrand", [{value:"",label:"Brand…"}].concat(brandsList.map(b => ({value:b.name,label:b.name}))), pickOne("brand") || (brandsList[0] && brandsList[0].name) || "");
+  fillSel("mqaChannel", [{value:"",label:"Channel…"}].concat(channelsList.map(x => ({value:x.name,label:x.name}))), pickOne("channel"));
+  fillSel("mqaStatus", statusList.map(s => ({value:s.name,label:s.name})), pickOne("status") || (statusList[0] && statusList[0].name) || "");
+  fillSel("mqaOwner", [{value:"",label:"Unassigned"}].concat(peopleList.map(p => ({value:p.name,label:p.name}))), pickOne("owner") || localStorage.getItem("planner-current-user") || "");
+  // Sprint picker: last 2, this, next 4
+  const now = new Date();
+  const sprintOpts = [{value:"",label:"No week"}];
+  for (let d = -2; d <= 4; d++) {
+    const w = isoWeek(ymd(addDays(now, d * 7)));
+    sprintOpts.push({ value: w, label: (d === 0 ? "This week · " : d === 1 ? "Next week · " : "") + w });
+  }
+  const defaultSprint = pickOne("sprint") || isoWeek(ymd(now));
+  fillSel("mqaSprint", sprintOpts, defaultSprint);
+  document.getElementById("mqaTitle").value = "";
+  document.getElementById("mqaDue").value = "";
+  sheet.classList.add("on");
+  setTimeout(() => document.getElementById("mqaTitle").focus(), 50);
+}
+function closeQuickAdd() { document.getElementById("mobileQuickAdd").classList.remove("on"); }
+async function saveQuickAdd() {
+  const title = document.getElementById("mqaTitle").value.trim();
+  if (!title) { toast("Add a title first."); return; }
+  const brand = document.getElementById("mqaBrand").value;
+  const channel = document.getElementById("mqaChannel").value;
+  const status = document.getElementById("mqaStatus").value || (statusList[0] && statusList[0].name) || "";
+  const owner = document.getElementById("mqaOwner").value;
+  const due = document.getElementById("mqaDue").value;
+  const sprint = document.getElementById("mqaSprint").value;
+  const fields = {};
+  if (sprint) fields[SPRINT_KEY] = sprint;
+  const d = { title, brand, channel, owner, due, end: "", status, notes: "", fields };
+  await createCard(d);
+  closeQuickAdd();
+  toast("Added: " + title);
+}
+
 function buildColorBy() {
   const s = document.getElementById("colorBy"); s.innerHTML = "";
   COLOR_DIMS.forEach(d => { const o = document.createElement("option"); o.value = d.key; o.textContent = "Color: " + d.label; s.appendChild(o); });
@@ -9799,7 +10042,7 @@ function renderChangelog() {
   CHANGELOG.forEach((line, i) => { const d = document.createElement("div"); d.className = "cl" + (i === 0 ? " new" : ""); d.textContent = line; box.appendChild(d); });
 }
 // ── URL state (bookmarkable filtered views) ─────────────────────────
-const VIEW_KEYS = ["board", "calendar", "grid", "list", "gallery", "notes", "planning"];
+const VIEW_KEYS = ["board", "calendar", "grid", "list", "gallery", "notes", "planning", "mobile"];
 function currentParams() {
   const p = new URLSearchParams();
   // Workspace rides at the front. Always written so a refresh respects the current workspace instead of
@@ -9937,6 +10180,17 @@ async function init() {
   await loadLists();
   await maybeMigrateBacklogTodo();   // one-time: rename Backlog→To Do + add new Backlog lane w/ special semantics
   readUrl();   // restore view + filters from the URL so a bookmarked link reopens the same view
+  // Mobile auto-default: first visit on a narrow viewport → open in mobile view. User's explicit toggle
+  // (persisted under planner-mobile-pref) always wins; a URL ?view= also wins.
+  try {
+    const urlHasView = new URLSearchParams(location.search).get("view");
+    if (!urlHasView) {
+      const pref = localStorage.getItem("planner-mobile-pref");
+      if (pref === "mobile") { view = "mobile"; }
+      else if (pref === "desktop") { /* keep desktop default */ }
+      else if (window.matchMedia("(max-width: 760px)").matches) { view = "mobile"; }
+    }
+  } catch (e) {}
   // First page-load per browser session: default the sprint filter to the current ISO week so the app opens on
   // "what's happening now." Skipped if the URL/bookmark already scoped a sprint (respects saved views + shared
   // links) and skipped on subsequent renders in the same tab (so clearing the filter stays cleared).
@@ -10333,6 +10587,28 @@ async function init() {
   document.querySelectorAll("#dispStyle button").forEach(b => b.onclick = () => { curDisp().badge = b.dataset.s === "badge"; saveDisplay(); renderDispSettings(); render(); });
   document.getElementById("filterBtn").onclick = openFilter;
   document.getElementById("sprintPlanBtn").onclick = () => setView("planning");
+  // Mobile toggle button in header — remembers user choice so it sticks across sessions.
+  const mobBtn = document.getElementById("mobileToggleBtn");
+  if (mobBtn) mobBtn.onclick = () => {
+    const toMobile = view !== "mobile";
+    localStorage.setItem("planner-mobile-pref", toMobile ? "mobile" : "desktop");
+    setView(toMobile ? "mobile" : "board");
+  };
+  // Mobile view: group segment (Lane / Week / Owner)
+  document.querySelectorAll("#mvGroupSeg button").forEach(b => {
+    b.onclick = () => { mobileGroup = b.dataset.g; localStorage.setItem("planner-mobile-group", mobileGroup); renderMobile(); };
+  });
+  // Floating "+" opens the quick-add sheet
+  const fab = document.getElementById("mvFab"); if (fab) fab.onclick = openQuickAdd;
+  const mqa = document.getElementById("mobileQuickAdd");
+  if (mqa) mqa.addEventListener("click", e => { if (e.target === mqa) closeQuickAdd(); });
+  const mqaX = document.getElementById("mqaX"); if (mqaX) mqaX.onclick = closeQuickAdd;
+  const mqaCancel = document.getElementById("mqaCancel"); if (mqaCancel) mqaCancel.onclick = closeQuickAdd;
+  const mqaSave = document.getElementById("mqaSave"); if (mqaSave) mqaSave.onclick = saveQuickAdd;
+  const mqaTitle = document.getElementById("mqaTitle");
+  if (mqaTitle) mqaTitle.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveQuickAdd(); }
+  });
   // Sprint quick-toggle — flips filters.sprint to last/this/next ISO week. Clicking the currently-active button
   // clears the sprint filter (toggle-off behavior).
   document.querySelectorAll("#sprintQuick button").forEach(b => b.onclick = () => {
