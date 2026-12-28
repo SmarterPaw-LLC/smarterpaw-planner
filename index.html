@@ -1265,16 +1265,21 @@
   }
 
   /* ── Mobile view ─────────────────────────────────────────────── */
-  #mobile { display: none; flex-direction: column; flex: 1; min-height: 0; background: var(--bg); overflow: hidden; }
-  #mobile .mv-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  /* When mobile view is active, lock the viewport to the dynamic 100dvh (accounts for mobile URL bar) so the
+     flex chain has a bounded height to divide — without this, iOS Safari can let the page itself scroll and
+     the inner feed never gets its own scrollable overflow area. */
+  body.mobile-active { height: 100dvh; min-height: 100dvh; max-height: 100dvh; overflow: hidden; }
+  body.mobile-active header { flex: none; }
+  #mobile { display: none; flex-direction: column; flex: 1 1 auto; min-height: 0; background: var(--bg); overflow: hidden; }
+  #mobile .mv-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; z-index: 5; }
   #mobile .mv-head .mv-title { font-weight: 700; font-size: 15px; color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #mobile .mv-head .mv-group-seg { display: inline-flex; gap: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   #mobile .mv-head .mv-group-seg button { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 12px; padding: 6px 10px; cursor: pointer; }
   #mobile .mv-head .mv-group-seg button.active { background: var(--accent); color: #fff; font-weight: 600; }
-  #mobile .mv-filter { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto; }
+  #mobile .mv-filter { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto; flex: none; }
   #mobile .mv-filter .mvf-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }
   #mobile .mv-filter .mvf-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  #mobile .mv-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 0 100px; }
+  #mobile .mv-body { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding: 0 0 120px; }
   #mobile .mv-sec { padding: 0; }
   #mobile .mv-sec-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--bg); z-index: 1; }
   #mobile .mv-sec-head .mv-sec-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -1879,8 +1884,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.27";
+const VERSION = "4.28";
 const CHANGELOG = [
+  "v4.28 — Mobile view fixes: (1) the feed now scrolls on real phones (height chain uses 100dvh and flex: 1 1 0 with touch-action: pan-y instead of relying on inherited flex sizing, which was collapsing the inner scroll container to zero on iOS Safari); (2) narrow viewports now force the workspace to Channel Planner regardless of localStorage (Innovation was auto-selected for users whose last desktop session left it on); (3) the header toggle now reads 'Switch to mobile' / 'Switch to desktop' so it's unambiguously an action, not a state badge.",
   "v4.27 — Mobile view. New view mode optimized for phone/tablet: single-column task feed, grouped by Lane / Week / Owner, with a sticky filter row (All · This week · Next week · Overdue) and a floating ＋ button that opens a quick-add sheet (title + brand + channel + lane + owner + due + sprint). Toggle button in the header reads 📱 Mobile / 🖥 Desktop; preference is remembered. Auto-switches ON for first-time visitors with a viewport under 760px.",
   "v4.26 — Subtask ⋯ expand toggle no longer shows on rows that already fit the three-line clamp. The 1px overflow tolerance was tripping on pixel-rounding alone, so the button appeared on 1-2 line subtasks and then vanished when clicked (nothing to expand). Raised the threshold to ~8px so the toggle only shows when there's real hidden content under the clamp.",
   "v4.25 — The root performance fix: cover + gallery image uploads now go to Supabase Storage as binary blobs instead of being inlined into the row as base64 data URLs. Combined with a one-time back-migration that lifted every existing inline image out of the Innovation workspace (23MB → 0.4MB payload), Innovation board load drops from 5-30s cold → ~400ms. Avatars stay inline (they're ~5KB each, not worth a round trip). Offline mode still falls back to inline data URLs so nothing breaks without a backend.",
@@ -6268,7 +6274,7 @@ function setView(v) {
   const tbs = document.querySelectorAll("header > .toolbar");
   tbs.forEach(el => { el.style.display = mobileOn ? "none" : ""; });
   const mb = document.getElementById("mobileToggleBtn");
-  if (mb) mb.textContent = v === "mobile" ? "🖥 Desktop" : "📱 Mobile";
+  if (mb) { mb.textContent = v === "mobile" ? "Switch to desktop" : "Switch to mobile"; mb.title = v === "mobile" ? "Leave mobile view" : "Open the simplified mobile view"; }
   document.querySelectorAll("#viewToggle button").forEach(b => b.classList.toggle("active", b.dataset.v === v));
   render();
 }
@@ -10180,15 +10186,22 @@ async function init() {
   await loadLists();
   await maybeMigrateBacklogTodo();   // one-time: rename Backlog→To Do + add new Backlog lane w/ special semantics
   readUrl();   // restore view + filters from the URL so a bookmarked link reopens the same view
-  // Mobile auto-default: first visit on a narrow viewport → open in mobile view. User's explicit toggle
-  // (persisted under planner-mobile-pref) always wins; a URL ?view= also wins.
+  // Mobile auto-default: on a narrow viewport, open in mobile view AND force workspace to Channel Planner
+  // (mobile = quick weekly capture, Innovation is a desktop-only side workspace). User's explicit toggle
+  // (persisted under planner-mobile-pref) always wins; a URL ?view= wins for desktop but is overridden on
+  // phones so a bookmarked /?view=board link doesn't leave you staring at an unusable board on a phone.
   try {
-    const urlHasView = new URLSearchParams(location.search).get("view");
-    if (!urlHasView) {
-      const pref = localStorage.getItem("planner-mobile-pref");
-      if (pref === "mobile") { view = "mobile"; }
-      else if (pref === "desktop") { /* keep desktop default */ }
-      else if (window.matchMedia("(max-width: 760px)").matches) { view = "mobile"; }
+    const narrow = window.matchMedia("(max-width: 760px)").matches;
+    const pref = localStorage.getItem("planner-mobile-pref");
+    if (pref === "mobile") { view = "mobile"; }
+    else if (pref === "desktop") { /* keep desktop default */ }
+    else if (narrow) { view = "mobile"; }
+    // On mobile, force workspace to Planner (ignores saved Innovation selection — Innovation stays available
+    // via the workspace dropdown in the header).
+    if (narrow && currentWorkspace !== "planner" && !new URLSearchParams(location.search).get("ws")) {
+      currentWorkspace = "planner"; localStorage.setItem("planner-workspace", "planner");
+      applyWorkspace(); loadLaneRoles(); loadQuickFilterRows();
+      colorBy = localStorage.getItem(wsKey("planner-colorby")) || "brand";
     }
   } catch (e) {}
   // First page-load per browser session: default the sprint filter to the current ISO week so the app opens on
