@@ -1256,7 +1256,9 @@
     .cal-controls { gap: 6px; }
     /* Modals: roomier on small screens, stacked pairs */
     .overlay { padding: 10px; }
-    .modal { padding: 16px; width: 100%; max-width: 100%; max-height: 94vh; }
+    .modal { padding: 16px; width: 100%; max-width: 100%; max-height: 94vh; overflow-x: hidden; overscroll-behavior-x: none; }
+    .modal img, .modal .gallery-img, .modal .gal-img { max-width: 100%; height: auto; }
+    .modal a, .modal code, .modal .sub-text, .modal .notes-text, .modal textarea, .modal input[type=text], .modal input[type=url] { word-break: break-word; overflow-wrap: anywhere; }
     .row2 { flex-direction: column; gap: 0; }
     /* Collapse the whole controls area on mobile */
     #headerCollapse { display: inline-flex; align-items: center; order: 4; }
@@ -1286,7 +1288,8 @@
   #mobile .mv-sec-head .mv-sec-count { color: var(--muted); font-weight: 600; margin-left: auto; }
   #mobile .mv-task { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); cursor: pointer; }
   #mobile .mv-task:active { background: var(--panel-2); }
-  #mobile .mv-task .mv-t-check { flex: none; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; margin-top: 1px; }
+  #mobile .mv-task .mv-t-check { flex: none; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: transparent; margin-top: 1px; cursor: pointer; }
+  #mobile .mv-task .mv-t-check:active { transform: scale(.88); }
   #mobile .mv-task .mv-t-check.done { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; }
   #mobile .mv-task .mv-t-body { flex: 1; min-width: 0; }
   #mobile .mv-task .mv-t-title { font-size: 15px; line-height: 1.35; color: var(--text); word-break: break-word; }
@@ -1884,8 +1887,10 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.28";
+const VERSION = "4.30";
 const CHANGELOG = [
+  "v4.30 — Mobile card modal is now clipped to screen width (overflow-x: hidden) with images and long text/URLs forced to wrap, so horizontal scroll inside the modal is gone.",
+  "v4.29 — Mobile view: tapping the unfilled circle next to a task now marks it complete (moves to the Complete-role lane) instead of opening the card modal. Tapping a filled circle reverts to the first lane. The row body still opens the card. Falls back to common lane names (Live / Done / Shipped / Approved) if the workspace hasn't picked a Complete lane yet.",
   "v4.28 — Mobile view fixes: (1) the feed now scrolls on real phones (height chain uses 100dvh and flex: 1 1 0 with touch-action: pan-y instead of relying on inherited flex sizing, which was collapsing the inner scroll container to zero on iOS Safari); (2) narrow viewports now force the workspace to Channel Planner regardless of localStorage (Innovation was auto-selected for users whose last desktop session left it on); (3) the header toggle now reads 'Switch to mobile' / 'Switch to desktop' so it's unambiguously an action, not a state badge.",
   "v4.27 — Mobile view. New view mode optimized for phone/tablet: single-column task feed, grouped by Lane / Week / Owner, with a sticky filter row (All · This week · Next week · Overdue) and a floating ＋ button that opens a quick-add sheet (title + brand + channel + lane + owner + due + sprint). Toggle button in the header reads 📱 Mobile / 🖥 Desktop; preference is remembered. Auto-switches ON for first-time visitors with a viewport under 760px.",
   "v4.26 — Subtask ⋯ expand toggle no longer shows on rows that already fit the three-line clamp. The 1px overflow tolerance was tripping on pixel-rounding alone, so the button appeared on 1-2 line subtasks and then vanished when clicked (nothing to expand). Raised the threshold to ~8px so the toggle only shows when there's real hidden content under the clamp.",
@@ -6344,9 +6349,20 @@ function renderMobileFilter() {
 }
 function mobileTaskEl(c) {
   const row = document.createElement("div"); row.className = "mv-task"; row.onclick = () => openModal(c);
-  const doneLane = (c.status || "").toLowerCase();
-  const done = doneLane === "done" || doneLane === "live" || doneLane === "shipped" || doneLane === "complete";
+  // "Done" = this card is in the workspace's Complete-role lane (set in Manage Lists). Falls back to the
+  // common lane names if the role isn't configured, so a brand-new workspace still gets a working toggle.
+  const doneLaneName = completeLane || (statusList.find(s => /^(done|live|shipped|complete|approved)$/i.test(s.name)) || {}).name || "";
+  const done = !!doneLaneName && c.status === doneLaneName;
   const chk = document.createElement("div"); chk.className = "mv-t-check" + (done ? " done" : ""); if (done) chk.textContent = "✓"; row.appendChild(chk);
+  // Tap the circle to toggle complete. stopPropagation so it doesn't bubble up to the row's openModal handler.
+  chk.onclick = async (e) => {
+    e.stopPropagation();
+    if (!doneLaneName) { toast("Set one of your lanes as the Complete lane first (Manage Lists → lane menu)."); return; }
+    const nextLane = done ? (statusList[0] && statusList[0].name) || doneLaneName : doneLaneName;
+    if (!nextLane || nextLane === c.status) return;
+    chk.classList.toggle("done", !done); chk.textContent = !done ? "✓" : "";
+    await patchStatus(c.id, nextLane);
+  };
   const b = document.createElement("div"); b.className = "mv-t-body";
   const t = document.createElement("div"); t.className = "mv-t-title" + (done ? " done" : ""); t.textContent = c.title || "(untitled)"; b.appendChild(t);
   const meta = document.createElement("div"); meta.className = "mv-t-meta";
