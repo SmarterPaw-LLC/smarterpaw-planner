@@ -1338,6 +1338,8 @@
   .gantt-toolbar .gantt-ctl select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 5px 8px; border-radius: 6px; font-size: 12px; text-transform: none; font-weight: 400; letter-spacing: 0; }
   .gantt-wrap { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
   .gantt-names { flex: 0 0 240px; border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; background: var(--panel); }
+  /* Matches the 44px sticky timescale on the right so both columns start their row content at the same Y. */
+  .gantt-names .gn-header { position: sticky; top: 0; height: 44px; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 4; }
   .gantt-names .gn-group { height: 28px; box-sizing: border-box; padding: 0 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
   .gantt-names .gn-group .gn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .gantt-names .gn-group:first-child { border-top: none; }
@@ -2013,8 +2015,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.36";
+const VERSION = "4.37";
 const CHANGELOG = [
+  "v4.37 — Gantt name column and timeline are now Y-aligned. The timeline has a 44px sticky timescale at the top, so content there starts at y=44; the names column had no equivalent header, so its first row sat at y=0 and every row was 44px higher than its bar. Added a matching sticky spacer on the names column.",
   "v4.36 — Gantt navigation: (1) Vertical scroll is now synced between the name column and the timeline — scrolling either moves both, so names and bars stay side-by-side. (2) Clicking a name in the left column now smooth-scrolls the timeline horizontally to that card's bar (useful when the bar is far off-screen). Clicking the bar itself still opens the card modal; double-click on a name opens it too.",
   "v4.35 — Gantt dependency arrows now land on the bar's center instead of the row's center. Bars sit near the top of each row (top:6, height:10 = center at y:11), while the title label sits below them at y:18, so the old rowH/2 math was dropping the arrowhead right onto the label text.",
   "v4.34 — Display modal is now view-aware. (1) Heading reads 'Display on <view>' and the hint names the active view, so there's no confusion whether the panel applies to Board, Gantt, Grid, etc. (2) On Gantt, the Board-style card-dim picker is hidden and a Gantt-specific panel appears: Timeline field, Group by, Zoom, Dependency arrows — the same four controls the Gantt toolbar carries, now also reachable from the universal ⚏ Display button. State is one source of truth; either entry point updates the other immediately. (3) The quick-filter rows control is hidden on Gantt (it's noise there).",
@@ -6712,6 +6715,8 @@ function renderGantt() {
     names.addEventListener("scroll", () => { if (_sync) { _sync = false; return; } _sync = true; main.scrollTop = names.scrollTop; }, { passive: true });
   }
   names.innerHTML = ""; rows.innerHTML = ""; scale.innerHTML = ""; svg.innerHTML = "";
+  // Spacer header matching the timescale so content on both sides starts at the same Y.
+  const ghdr = document.createElement("div"); ghdr.className = "gn-header"; names.appendChild(ghdr);
   if (!items.length) {
     const e = document.createElement("div"); e.className = "empty"; e.style.padding = "40px 20px"; e.style.textAlign = "center"; e.style.color = "var(--muted)";
     e.textContent = "No deliverables have a date on the selected timeline field. Pick a different field, or set due/end dates on your cards.";
