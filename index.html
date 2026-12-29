@@ -307,6 +307,10 @@
   .add-row { display: flex; gap: 8px; margin-top: 9px; } .add-row input { flex: 1; }
   .sec-search { width: 100%; margin-bottom: 8px; padding: 6px 10px; }
   .scroll-cap { max-height: 230px; overflow-y: auto; padding-right: 3px; }
+  /* Saved-views lists: a compact stack of .manage-row items (when any exist). An empty state is a single
+     muted hint line with no bordered panel wrapping it, so empty sections don't look like blank boxes. */
+  .views-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .views-list > .hint { margin: 0; font-style: italic; opacity: .65; }
   .subs-edit { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   /* Row layout: grip | checkbox | [textarea + ⋯ in its bottom-right corner] | 👤+val | 📅+val | ➜ | ✕.
      Owner/date icons stack a small value label underneath and open a popover attached to the icon when clicked. */
@@ -1936,7 +1940,7 @@
   <div class="modal" style="width:440px">
     <button class="modal-x" id="viewsX" title="Close">✕</button>
     <h2>Saved views</h2>
-    <div class="manage-sec">
+    <div class="field">
       <span class="seclabel">Save current view (filters, sort, calendar position)</span>
       <div class="add-row">
         <input id="vName" placeholder="View name…" autocomplete="off" />
@@ -1944,13 +1948,13 @@
         <button class="primary" id="vSaveBtn">Save</button>
       </div>
     </div>
-    <div class="manage-sec">
+    <div class="field">
       <span class="seclabel">Everyone (app-wide)</span>
-      <div class="manage-list scroll-cap" id="viewsShared"></div>
+      <div class="views-list" id="viewsShared"></div>
     </div>
-    <div class="manage-sec">
+    <div class="field">
       <span class="seclabel">Just me (this browser)</span>
-      <div class="manage-list scroll-cap" id="viewsPersonal"></div>
+      <div class="views-list" id="viewsPersonal"></div>
     </div>
     <div class="modal-actions"><div class="spacer"></div><button id="viewsClose">Done</button></div>
     <div class="hint">App-wide views are shared with your team; “Just me” views stay in this browser only.</div>
