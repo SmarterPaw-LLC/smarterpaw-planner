@@ -2020,8 +2020,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.39";
+const VERSION = "4.40";
 const CHANGELOG = [
+  "v4.40 — Gantt timeline window now snaps to full months on both ends. Previously minD was snapped to the Sunday before the earliest bar — for a Feb 28 bar, that opened the timeline on Feb 22 and labeled the trailing 6-day sliver 'W1' of Feb, placing the bar under what read like the first week of the month. Now Feb opens on Feb 1 and labels W1–W4 as actual weeks of February, so a Feb 28 bar lands under W4 where you'd expect.",
   "v4.39 — Gantt Timeline-field dropdown now rebuilds on every render instead of caching after first use. Fixes: switching workspace (Planner ↔ Innovation) was keeping the previous workspace's custom date-field options in the dropdown, so when Jason opened Gantt on Innovation after it was first opened on Planner, he saw only the four built-in options and none of Innovation's date fields (MABD, MADO, PO Date, etc.).",
   "v4.38 — Gantt dependency conflicts are now flagged. When a successor's start is on or before its predecessor's end (violates finish-to-start), the arrow draws in red dashed style and a '⚠ Fix' badge appears on the successor's bar. Clicking the badge confirms a shift to the day after the latest violating predecessor's end — original duration preserved when both Due and End are set. Works for Due→End, Due only, End only, Sprint week, and custom date-field timelines.",
   "v4.37 — Gantt name column and timeline are now Y-aligned. The timeline has a 44px sticky timescale at the top, so content there starts at y=44; the names column had no equivalent header, so its first row sat at y=0 and every row was 44px higher than its bar. Added a matching sticky spacer on the names column.",
@@ -6733,15 +6734,16 @@ function renderGantt() {
     e.textContent = "No deliverables have a date on the selected timeline field. Pick a different field, or set due/end dates on your cards.";
     rows.appendChild(e); return;
   }
-  // Compute timeline window — pad 3 days on either side.
+  // Compute timeline window. Snap minD to the FIRST of its month and maxD to the LAST, so the Feb header
+  // always reads W1–W4 corresponding to the actual weeks of February — a Feb 28 bar lands under W4, not
+  // under a lone "W1" that represents a partial trailing week. This matches how every real Gantt tool draws
+  // month headers (full months, even if that pads empty space before the first bar).
   let minD = items[0].r.start, maxD = items[0].r.end;
   items.forEach(x => { if (x.r.start < minD) minD = x.r.start; if (x.r.end > maxD) maxD = x.r.end; });
   const pad = (iso, days) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + days); return ymd(d); };
-  minD = pad(minD, -3); maxD = pad(maxD, 3);
-  // Snap to Sunday / Saturday so weeks align with the week-tick grid.
-  const snapStart = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() - d.getDay()); return ymd(d); };
-  const snapEnd = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + (6 - d.getDay())); return ymd(d); };
-  minD = snapStart(minD); maxD = snapEnd(maxD);
+  const snapToMonthStart = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(1); return ymd(d); };
+  const snapToMonthEnd = (iso) => { const d = new Date(iso + "T00:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); return ymd(d); };
+  minD = snapToMonthStart(minD); maxD = snapToMonthEnd(maxD);
   const totalDays = daysBetween(minD, maxD) + 1;
   const px = ganttZoom / 7;   // ganttZoom is pixels per WEEK (chosen Day/Week/Month/Quarter zoom levels map to weekly resolution)
   const totalW = Math.max(400, Math.round(totalDays * px));
