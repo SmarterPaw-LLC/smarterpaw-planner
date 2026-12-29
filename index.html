@@ -2013,8 +2013,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.34";
+const VERSION = "4.35";
 const CHANGELOG = [
+  "v4.35 — Gantt dependency arrows now land on the bar's center instead of the row's center. Bars sit near the top of each row (top:6, height:10 = center at y:11), while the title label sits below them at y:18, so the old rowH/2 math was dropping the arrowhead right onto the label text.",
   "v4.34 — Display modal is now view-aware. (1) Heading reads 'Display on <view>' and the hint names the active view, so there's no confusion whether the panel applies to Board, Gantt, Grid, etc. (2) On Gantt, the Board-style card-dim picker is hidden and a Gantt-specific panel appears: Timeline field, Group by, Zoom, Dependency arrows — the same four controls the Gantt toolbar carries, now also reachable from the universal ⚏ Display button. State is one source of truth; either entry point updates the other immediately. (3) The quick-filter rows control is hidden on Gantt (it's noise there).",
   "v4.33 — Gantt polish: (1) Row heights now line up between the name column and the timeline — the group-header row is a fixed 28px on both sides instead of letting the name column grow with padding, so bars no longer drift out of alignment past the first group. (2) Bars are now thin 10px pills with the deliverable title as a small label BELOW the bar. The label is nowrap + overflow visible, so a two-day bar with a long title no longer eats the row, and the title just extends into empty timeline space to its right. (3) Dropped the 📊 icon from the Gantt view toggle.",
   "v4.32 — 📊 Gantt view. New view mode next to Planning: horizontal timeline, one row per deliverable, bars colored by your current Color-by choice. (1) Timeline field picker: Due→End (default), Due only, End only, Sprint week, or any custom date field. (2) Group by Brand / Channel / Owner / Lane (or flat). (3) Zoom: Day / Week / Month / Quarter. (4) Dependency arrows: every link marked 'Depends on' or 'Blocks' in v4.31 draws a predecessor → successor arrow (orthogonal, with arrowhead). (5) Print / PDF button: clean one-page export with no app chrome. (6) CSV export of the timeline rows with their deps.",
@@ -6804,12 +6805,15 @@ function renderGantt() {
     svg.setAttribute("width", totalW);
     svg.setAttribute("height", yCursor);
     svg.style.width = totalW + "px"; svg.style.height = yCursor + "px";
+    // Arrow Y lands on the bar center, not the row center — bars sit at top:6 height:10, so center is 11px
+    // from the row's top. Using rowH/2 (=18) drops the arrowhead onto the title label below the bar instead.
+    const BAR_CENTER_Y = 11;
     items.forEach(x => {
       const deps = cardDeps(x.c);
       deps.forEach(pid => {
         const pr = rowRects[pid], sr = rowRects[x.c.id]; if (!pr || !sr) return;
-        const x1 = pr.endPx, y1 = pr.top + rowH / 2;
-        const x2 = sr.startPx, y2 = sr.top + rowH / 2;
+        const x1 = pr.endPx, y1 = pr.top + BAR_CENTER_Y;
+        const x2 = sr.startPx, y2 = sr.top + BAR_CENTER_Y;
         // Orthogonal path: right from predecessor end, down/up to successor row, right to successor start.
         const midX = Math.max(x1 + 6, x2 - 12);
         const d = "M " + x1 + " " + y1 + " L " + midX + " " + y1 + " L " + midX + " " + y2 + " L " + (x2 - 4) + " " + y2;
