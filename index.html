@@ -463,6 +463,10 @@
   .link-chip-status { padding: 1px 7px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .2px; color: #fff; border-radius: 999px; }
   .link-chip-x { padding: 0 4px; font-size: 11px; color: var(--muted); background: transparent; border: none; cursor: pointer; }
   .link-chip-x:hover { color: var(--danger); }
+  .link-chip-dep { padding: 1px 7px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .2px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; margin-left: 2px; }
+  .link-chip-dep.dep-upstream { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+  .link-chip-dep.dep-downstream { background: #a855f7; border-color: #a855f7; color: #fff; }
+  .link-chip-dep:hover { border-color: var(--accent); }
   .link-picker { position: relative; }
   .link-picker input { width: 100%; }
   .link-results { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; max-height: 260px; overflow-y: auto; }
@@ -1297,7 +1301,15 @@
   #mobile .mv-task .mv-t-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); align-items: center; }
   #mobile .mv-task .mv-t-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 11px; }
   #mobile .mv-task .mv-t-due.past { color: var(--danger); font-weight: 700; }
+  #mobile .mv-task .mv-t-owner { cursor: pointer; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+  #mobile .mv-task .mv-t-owner.empty { color: var(--muted); border-style: dashed; }
+  #mobile .mv-task .mv-t-owner:active { transform: scale(.96); }
   #mobile .mv-empty { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+  .mv-owner-pop { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 6px; z-index: 40; min-width: 160px; max-width: 220px; max-height: 50vh; overflow-y: auto; }
+  .mv-owner-pop .mv-owner-opt { display: block; width: 100%; text-align: left; padding: 10px 12px; background: transparent; border: 0; color: var(--text); border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .mv-owner-pop .mv-owner-opt:hover { background: var(--panel-2); }
+  .mv-owner-pop .mv-owner-opt.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .mv-owner-pop .mv-owner-opt.muted { color: var(--muted); font-style: italic; }
 
   /* Floating action button */
   #mobile .mv-fab { position: fixed; right: 18px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; border: 0; font-size: 28px; line-height: 1; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.35); z-index: 20; display: flex; align-items: center; justify-content: center; }
@@ -1887,8 +1899,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.30";
+const VERSION = "4.31";
 const CHANGELOG = [
+  "v4.31 — Mobile owner picker + dependency groundwork. (1) Tap the owner pill on any mobile task to swap or clear the owner inline (no round-trip through the full card modal); tapping an empty '＋ owner' pill assigns one. (2) Every linked deliverable chip in the card modal now has a cycle button for the dependency direction: ↔ Related (default, just a cross-reference) · ← Depends on (the linked one must finish first) · → Blocks (this one must finish before the linked one starts). Dep arrays are stored once per edge, on the dependent card. Lays the groundwork for the Gantt view (v4.32) to draw predecessor → successor arrows.",
   "v4.30 — Mobile card modal is now clipped to screen width (overflow-x: hidden) with images and long text/URLs forced to wrap, so horizontal scroll inside the modal is gone.",
   "v4.29 — Mobile view: tapping the unfilled circle next to a task now marks it complete (moves to the Complete-role lane) instead of opening the card modal. Tapping a filled circle reverts to the first lane. The row body still opens the card. Falls back to common lane names (Live / Done / Shipped / Approved) if the workspace hasn't picked a Complete lane yet.",
   "v4.28 — Mobile view fixes: (1) the feed now scrolls on real phones (height chain uses 100dvh and flex: 1 1 0 with touch-action: pan-y instead of relying on inherited flex sizing, which was collapsing the inner scroll container to zero on iOS Safari); (2) narrow viewports now force the workspace to Channel Planner regardless of localStorage (Innovation was auto-selected for users whose last desktop session left it on); (3) the header toggle now reads 'Switch to mobile' / 'Switch to desktop' so it's unambiguously an action, not a state badge.",
@@ -2323,7 +2336,12 @@ const PRIORITIES = [
 function cardPriority(c) { return (c.fields && c.fields[PRIORITY_KEY]) || "No Priority"; }
 function priorityColor(name) { const p = PRIORITIES.find(x => x.name === name); return p ? p.color : "#6b7280"; }
 // Sprint (ISO week string e.g. "2026-W24") and subtasks ([{id,text,done}]) — both in the fields blob, no schema change.
-const SPRINT_KEY = "__sprint", SUBTASKS_KEY = "__subtasks", SPRINTHIST_KEY = "__sprintHistory", EMAILS_KEY = "__emails", HIST_SPRINTS_KEY = "__historicalSprints", NOTES_UPDATED_KEY = "__notesUpdatedAt", LINKS_KEY = "__linkedCards", COVER_KEY = "__coverUrl", GALLERY_KEY = "__gallery", NOTES_ENTRIES_KEY = "__notes_entries", ALERT_KEY = "__alert", ALERT_NOTE_KEY = "__alert_note", ALERT_OWNER_KEY = "__alert_owner", ALERT_DATE_KEY = "__alert_date", THEME_BAR_KEY = "__theme_bar", THEME_BAR2_KEY = "__theme_bar2", THEME_BAR_DIR_KEY = "__theme_bar_dir", THEME_C1_KEY = "__theme_c1", THEME_C2_KEY = "__theme_c2", LAUNCH_C1_KEY = "__launch_c1";
+const SPRINT_KEY = "__sprint", SUBTASKS_KEY = "__subtasks", SPRINTHIST_KEY = "__sprintHistory", EMAILS_KEY = "__emails", HIST_SPRINTS_KEY = "__historicalSprints", NOTES_UPDATED_KEY = "__notesUpdatedAt", LINKS_KEY = "__linkedCards", COVER_KEY = "__coverUrl", GALLERY_KEY = "__gallery", NOTES_ENTRIES_KEY = "__notes_entries", ALERT_KEY = "__alert", ALERT_NOTE_KEY = "__alert_note", ALERT_OWNER_KEY = "__alert_owner", ALERT_DATE_KEY = "__alert_date", THEME_BAR_KEY = "__theme_bar", THEME_BAR2_KEY = "__theme_bar2", THEME_BAR_DIR_KEY = "__theme_bar_dir", THEME_C1_KEY = "__theme_c1", THEME_C2_KEY = "__theme_c2", LAUNCH_C1_KEY = "__launch_c1", DEPS_KEY = "__deps";
+// DEPS_KEY stores PREDECESSORS: ids of cards that must finish before THIS card can start (finish-to-start).
+// One-sided on purpose — a "downstream" link set on card A becomes A's id appearing in B's deps, not a mirrored
+// entry. This keeps the invariant that each dependency is stored exactly once, which makes cycle detection and
+// migration safe. LINKS_KEY remains the bidirectional "just related" chip set for cross-references that are NOT
+// dependencies; a link may appear in both (related chip + dep arrow) or either alone.
 // Red-alert flag — a workspace-agnostic boolean stored on the card itself (c.fields.__alert). Alerted cards get
 // a red background in every view, always sort to the top regardless of other sort, and feed the toolbar's
 // Alerts counter + Notes-view alerts section. The companion __alert_note / __alert_owner fields hold the
@@ -2606,6 +2624,10 @@ function cardHistoricalSprints(c) { return (c.fields && Array.isArray(c.fields[H
 // (linking A→B also writes B→A; unlinking clears both). Different from subtask.linkedCardId — a subtask link is
 // a checklist item pointing to another card; this is a peer relationship between two full deliverables.
 function cardLinks(c) { return (c.fields && Array.isArray(c.fields[LINKS_KEY])) ? c.fields[LINKS_KEY] : []; }
+// Predecessors: ids of cards that must finish before THIS card can start.
+function cardDeps(c) { return (c.fields && Array.isArray(c.fields[DEPS_KEY])) ? c.fields[DEPS_KEY] : []; }
+// Successors: cards whose deps list contains this.id. Computed on the fly from the full cards array.
+function cardDependents(c) { return cards.filter(x => cardDeps(x).includes(c.id)).map(x => x.id); }
 // Every ISO sprint week a date range covers (start week → end week).
 function sprintsInRange(due, end) {
   const a = due || end, b = end || due; if (!a) return [];
@@ -3249,6 +3271,9 @@ let modalSubs = [];   // working copy of the open card's subtasks
 let modalEmails = [];   // working copy of the open card's emails (fields.__emails)
 let modalSprintHist = [];   // working copy of the open card's tracked-sprint history (editable via ✕ chips)
 let modalLinks = [];   // working copy of the open card's linked-deliverable ids (bidirectional; synced on save)
+// Per-link dependency direction, keyed by otherId: "related" | "upstream" (other → this) | "downstream" (this → other).
+// Seeded from existing deps on modal open; written to deps arrays on save.
+let modalLinkDep = {};
 let view = "board", calMode = "month", calRef = new Date();
 // Continuous scroll (Month view only) — render several months stacked in one scrollable pane with sticky month
 // headers. When the viewport nears the top or bottom, the render extends by another month automatically.
@@ -6368,7 +6393,12 @@ function mobileTaskEl(c) {
   const meta = document.createElement("div"); meta.className = "mv-t-meta";
   if (c.brand) { const sp = document.createElement("span"); sp.className = "mv-t-chip"; sp.style.background = brandColor(c.brand) || "#555"; sp.textContent = c.brand; meta.appendChild(sp); }
   if (c.status && mobileGroup !== "status") { const sp = document.createElement("span"); sp.className = "mv-t-chip"; sp.style.background = statusColor(c.status) || "#555"; sp.textContent = c.status; meta.appendChild(sp); }
-  if (c.owner) { const sp = document.createElement("span"); sp.textContent = "👤 " + c.owner; meta.appendChild(sp); }
+  // Owner — tap to change (inline picker). stopPropagation so the row's openModal doesn't fire.
+  const ownerSp = document.createElement("span"); ownerSp.className = "mv-t-owner" + (c.owner ? "" : " empty");
+  ownerSp.textContent = c.owner ? "👤 " + c.owner : "＋ owner";
+  ownerSp.title = c.owner ? "Owner: " + c.owner + " — tap to change" : "Assign an owner";
+  ownerSp.onclick = (e) => { e.stopPropagation(); openMobileOwnerPicker(c, ownerSp); };
+  meta.appendChild(ownerSp);
   if (c.due) {
     const sp = document.createElement("span"); sp.className = "mv-t-due";
     const today = ymd(new Date());
@@ -6381,6 +6411,46 @@ function mobileTaskEl(c) {
   b.appendChild(meta); row.appendChild(b);
   return row;
 }
+// Mobile inline owner picker — small popover anchored to the tapped pill. Single-select (multi-owner edits still
+// live in the full card modal). Writes directly to the card + Supabase so there's no round-trip through openModal.
+function openMobileOwnerPicker(c, anchor) {
+  closeMobileOwnerPicker();
+  const pop = document.createElement("div"); pop.id = "mvOwnerPop"; pop.className = "mv-owner-pop";
+  const current = (splitOwners(c.owner)[0] || "");
+  const add = (label, val, cls) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "mv-owner-opt" + (cls ? " " + cls : "") + (val === current ? " on" : "");
+    b.textContent = label;
+    b.onclick = async (e) => {
+      e.stopPropagation(); closeMobileOwnerPicker();
+      if (val === current) return;
+      c.owner = val;
+      if (!ONLINE) { saveLocal(); render(); return; }
+      try { const { error } = await db.from("deliverables").update({ owner: val }).eq("id", c.id); if (error) toast("Save failed: " + error.message); } catch (e2) { toast("Save failed: " + e2.message); }
+      render();
+    };
+    pop.appendChild(b);
+  };
+  add("(Unassigned)", "", "muted");
+  peopleList.forEach(p => add(p.name, p.name));
+  document.body.appendChild(pop);
+  // Position above the pill if there's room below the screen; else below.
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left)) + "px";
+  const below = r.bottom + pop.offsetHeight + 8 < window.innerHeight;
+  pop.style.top = (below ? r.bottom + 4 : r.top - pop.offsetHeight - 4) + "px";
+  setTimeout(() => {
+    document.addEventListener("click", _mobileOwnerDocClose, true);
+  }, 0);
+}
+function _mobileOwnerDocClose(e) {
+  const pop = document.getElementById("mvOwnerPop"); if (!pop) return;
+  if (!pop.contains(e.target)) closeMobileOwnerPicker();
+}
+function closeMobileOwnerPicker() {
+  const pop = document.getElementById("mvOwnerPop"); if (pop) pop.remove();
+  document.removeEventListener("click", _mobileOwnerDocClose, true);
+}
+
 // Quick-add sheet
 function openQuickAdd() {
   const sheet = document.getElementById("mobileQuickAdd"); if (!sheet) return;
@@ -7976,6 +8046,14 @@ function renderLinksEdit() {
   const box = document.getElementById("f_links"); if (!box) return;
   box.innerHTML = "";
   document.getElementById("f_linkCount").textContent = modalLinks.length ? "(" + modalLinks.length + ")" : "";
+  // Short labels so the chip stays compact; the title attribute carries the full explanation.
+  const DEP_LABEL = { related: "↔ Related", upstream: "← Depends on", downstream: "→ Blocks" };
+  const DEP_TITLE = {
+    related: "No dependency — just a cross-reference. Click to cycle.",
+    upstream: "This deliverable depends on the linked one (must finish first). Click to cycle.",
+    downstream: "This deliverable blocks the linked one (must finish before it starts). Click to cycle."
+  };
+  const DEP_ORDER = ["related", "upstream", "downstream"];
   modalLinks.forEach(lid => {
     const linked = cards.find(c => c.id === lid);
     const chip = document.createElement("span"); chip.className = "link-chip";
@@ -7986,8 +8064,19 @@ function renderLinksEdit() {
       chip.innerHTML = `<span class="link-chip-icon">🔗</span> <span class="link-chip-title">(deleted)</span>`;
       chip.classList.add("deleted");
     }
+    // Dep selector — cycles through Related → Depends on → Blocks. Shown on the chip before the ✕. Clicking it
+    // doesn't open the linked card (stopPropagation), just advances the dependency kind for the Gantt arrows.
+    const curKind = modalLinkDep[lid] || "related";
+    const dep = document.createElement("button"); dep.type = "button"; dep.className = "link-chip-dep dep-" + curKind;
+    dep.textContent = DEP_LABEL[curKind]; dep.title = DEP_TITLE[curKind];
+    dep.onclick = e => {
+      e.stopPropagation();
+      const next = DEP_ORDER[(DEP_ORDER.indexOf(curKind) + 1) % DEP_ORDER.length];
+      modalLinkDep[lid] = next; renderLinksEdit();
+    };
+    chip.appendChild(dep);
     const rm = document.createElement("button"); rm.type = "button"; rm.className = "link-chip-x"; rm.textContent = "✕"; rm.title = "Unlink";
-    rm.onclick = e => { e.stopPropagation(); modalLinks = modalLinks.filter(x => x !== lid); renderLinksEdit(); };
+    rm.onclick = e => { e.stopPropagation(); modalLinks = modalLinks.filter(x => x !== lid); delete modalLinkDep[lid]; renderLinksEdit(); };
     chip.appendChild(rm);
     box.appendChild(chip);
   });
@@ -9143,6 +9232,20 @@ function openModal(card, prefill) {
   modalEmails = card ? cardEmails(card).map(e => Object.assign({}, e)) : [];
   renderEmailsEdit();
   modalLinks = card ? cardLinks(card).slice() : [];
+  // Seed the dep kind for each linked card by looking at both this card's deps (upstream) and the linked card's
+  // deps (downstream). Anything in modalLinks that isn't in either dep list is "related" (just a cross-reference).
+  modalLinkDep = {};
+  if (card) {
+    const myDeps = new Set(cardDeps(card));
+    modalLinks.forEach(oid => {
+      if (myDeps.has(oid)) modalLinkDep[oid] = "upstream";
+      else {
+        const other = cards.find(x => x.id === oid);
+        if (other && cardDeps(other).includes(card.id)) modalLinkDep[oid] = "downstream";
+        else modalLinkDep[oid] = "related";
+      }
+    });
+  }
   const linkSearch = document.getElementById("f_linkSearch"); if (linkSearch) linkSearch.value = "";
   const linkResults = document.getElementById("f_linkResults"); if (linkResults) linkResults.innerHTML = "";
   renderLinksEdit();
@@ -9245,6 +9348,11 @@ function saveModal() {
   // primary save below so the current card's write doesn't stomp its own realtime broadcast.
   const linksClean = [...new Set(modalLinks.filter(id => id && id !== document.getElementById("f_id").value))];
   if (linksClean.length) fields[LINKS_KEY] = linksClean; else delete fields[LINKS_KEY];
+  // Dependency arrays — THIS card's predecessors (upstream picks) go in its own __deps; downstream picks push
+  // this.id onto the OTHER card's __deps asynchronously after save (see syncReciprocalDeps). A link toggled from
+  // upstream/downstream back to "related" is a dep removal and gets swept the same way.
+  const myDeps = linksClean.filter(oid => modalLinkDep[oid] === "upstream");
+  if (myDeps.length) fields[DEPS_KEY] = myDeps; else delete fields[DEPS_KEY];
   fields[SPRINTHIST_KEY] = modalSprintHist.slice();   // user's edited history (may be empty); updateCard will add this save's recorded sprints on top
   const endShown = document.getElementById("f_endWrap").style.display !== "none";
   // Structured notes — persist entries + derive c.notes HTML snapshot for card previews. Drop empty-body rows.
@@ -9299,7 +9407,33 @@ function saveModal() {
   const linksRemoved = prevLinks.filter(x => !linksClean.includes(x));
   if (id) updateCard(id, d); else createCard(d);
   syncReciprocalLinks(id, linksAdded, linksRemoved);
+  // Downstream-dep sync — for every link marked "downstream" (THIS blocks OTHER), add this.id to the other
+  // card's __deps. For every link that USED to be downstream and no longer is, remove it from the other side.
+  if (id) {
+    const wantDownstream = linksClean.filter(oid => modalLinkDep[oid] === "downstream");
+    const priorDownstream = (existingCard ? cardLinks(existingCard) : []).filter(oid => {
+      const o = cards.find(c => c.id === oid); return o && cardDeps(o).includes(id);
+    });
+    const dsAdded = wantDownstream.filter(x => !priorDownstream.includes(x));
+    const dsRemoved = priorDownstream.filter(x => !wantDownstream.includes(x));
+    syncReciprocalDeps(id, dsAdded, dsRemoved);
+  }
   closeModal();
+}
+// Patches the deps array on other cards after a save marks (or unmarks) this card as their predecessor.
+// Mirrors syncReciprocalLinks: in-memory + DB; errors stay silent to avoid blocking the save flow.
+async function syncReciprocalDeps(selfId, added, removed) {
+  if (!selfId || (!added.length && !removed.length)) return;
+  const patchOther = async (oid, nextDeps) => {
+    const other = cards.find(c => c.id === oid); if (!other) return;
+    const f = Object.assign({}, other.fields || {});
+    if (nextDeps.length) f[DEPS_KEY] = nextDeps; else delete f[DEPS_KEY];
+    other.fields = f;
+    if (!ONLINE) { saveLocal(); return; }
+    try { await db.from("deliverables").update({ fields: f }).eq("id", oid); } catch (e) {}
+  };
+  added.forEach(oid => { const o = cards.find(c => c.id === oid); if (!o) return; const set = new Set(cardDeps(o)); set.add(selfId); patchOther(oid, [...set]); });
+  removed.forEach(oid => { const o = cards.find(c => c.id === oid); if (!o) return; patchOther(oid, cardDeps(o).filter(x => x !== selfId)); });
 }
 // After a modal save, add THIS card's id to every newly-linked target's link list, and remove it from every
 // unlinked one. Runs in the background; no toast on success. Skipped for brand-new cards (no id yet) — the
