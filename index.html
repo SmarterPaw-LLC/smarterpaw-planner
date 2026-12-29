@@ -1374,14 +1374,17 @@
   .gantt-deps .dep-line.violated { stroke: var(--danger); stroke-dasharray: 4 3; }
   .gantt-deps .dep-arrow.violated { fill: var(--danger); }
   .gantt-deps { position: absolute; top: 44px; left: 0; pointer-events: none; z-index: 1; }
-  /* PDF capture mode — temporarily expand the Gantt to its natural width so html2canvas can rasterize the
-     whole thing. Live CSS (not @media print) because html2canvas reads the live DOM, not print styles. */
-  body.pdf-mode .gantt-wrap { overflow: visible !important; width: max-content !important; height: auto !important; }
-  body.pdf-mode .gantt-names { overflow: visible !important; height: auto !important; flex: none !important; }
-  body.pdf-mode .gantt-main { overflow: visible !important; }
+  /* PDF capture mode — expand the Gantt to its natural footprint so html2canvas rasterizes the whole thing.
+     Live CSS (not @media print) because html2canvas reads the live DOM, not print styles. The main trick is
+     killing the flex:1 1 0 on gantt-wrap — otherwise with height:auto on #gantt it collapses to zero and the
+     PDF comes out blank. Toolbar is hidden since we want just the chart. */
+  body.pdf-mode #gantt { height: auto !important; min-height: 0 !important; display: block !important; padding: 0 !important; }
+  body.pdf-mode #gantt .gantt-toolbar { display: none !important; }
+  body.pdf-mode .gantt-wrap { flex: none !important; overflow: visible !important; width: max-content !important; height: auto !important; display: flex !important; }
+  body.pdf-mode .gantt-names { flex: none !important; width: 240px !important; overflow: visible !important; height: auto !important; }
+  body.pdf-mode .gantt-main { flex: none !important; overflow: visible !important; height: auto !important; position: relative; }
   body.pdf-mode .gantt-timescale { position: static !important; }
   body.pdf-mode .gn-header { position: static !important; }
-  body.pdf-mode #gantt { height: auto !important; min-height: 0 !important; }
   .gantt-deps .dep-line { stroke: var(--accent); stroke-width: 1.5; fill: none; opacity: .8; }
   .gantt-deps .dep-arrow { fill: var(--accent); opacity: .8; }
 
@@ -2035,8 +2038,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.47";
+const VERSION = "4.48";
 const CHANGELOG = [
+  "v4.48 — Gantt PDF fix. v4.47's output came out mostly blank — only the toolbar made it in. The gantt-wrap has `flex: 1 1 0` so when I set the parent #gantt to `height: auto` the wrap collapsed to zero height, html2canvas captured nothing below the toolbar. Fix: pdf-mode now sets `flex: none` on wrap/names/main, hides the toolbar, and captures #ganttWrap directly. Also added a double requestAnimationFrame so layout settles before we measure scrollWidth/scrollHeight. PDF now contains the full chart as expected.",
   "v4.47 — Gantt ↓ PDF button now downloads the PDF directly instead of opening the print dialog. The browser's only built-in route to a PDF is window.print(), which always shows the print dialog — so this uses html2pdf.js (html2canvas + jsPDF) lazy-loaded from CDN on first click. The chart expands to its full natural width behind the scenes, gets rasterized at 1.5× resolution, wrapped in a PDF sized to the exact footprint, and downloaded as gantt-<ws>-<date>.pdf. 🖨 Print is unchanged.",
   "v4.46 — Gantt output overhaul. Dropped the 'Print size' spread picker (v4.44/v4.45) — the slice approach made the output worse. Now two cleanly-separated actions: 🖨 Print = scaled to fit one landscape page (same as before, no picker); ↓ PDF = brand-new, saves the full chart as a single-page PDF at NATURAL size (no scaling, no pagination, nothing clipped). The PDF button injects a dynamic @page rule sized to the chart's pixel footprint, so Chrome's 'Save as PDF' destination outputs one large page containing the whole timeline — ideal for sharing, zooming, or viewing on screen.",
   "v4.45 — Gantt print 'Spread N pages' now actually paginates horizontally. The v4.44 version just made the canvas N× wider and asked Chrome to tile it — but Chrome only paginates vertically, so the right edge got clipped off every page. New approach: build N standalone slice clones of the Gantt wrap, each clipped to a different timeline window via CSS transform + overflow:hidden, stacked with page-break-after. The names column repeats on every page so each sheet is self-labeled.",
@@ -7011,23 +7015,21 @@ async function savePdfGantt() {
     await loadHtml2Pdf();
   } catch (e) { toast("Could not load PDF renderer. Check your internet connection and retry."); return; }
   document.body.classList.add("pdf-mode");
-  // Give layout a tick to apply pdf-mode (overflow:visible → full natural width) before measuring.
-  await new Promise(r => setTimeout(r, 50));
-  const el = document.getElementById("gantt");
-  const wrap = document.getElementById("ganttWrap");
-  const rows = document.getElementById("ganttRows");
-  const namesW = 240;
-  const contentW = (rows && rows.scrollWidth) || 1000;
-  const fullW = namesW + contentW + 40;
-  const fullH = (wrap && wrap.scrollHeight) || 800;
-  const padH = fullH + 60;
+  // Two rAFs so the browser reflows under pdf-mode before we measure: once to apply the class, once for
+  // layout to settle. Without this the scrollWidth/scrollHeight read stale pre-mode values.
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const el = document.getElementById("ganttWrap");   // capture just the chart, not the toolbar
+  const fullW = (el && el.scrollWidth) || 1000;
+  const fullH = (el && el.scrollHeight) || 800;
+  const padW = fullW + 40;
+  const padH = fullH + 40;
   try {
     await window.html2pdf().set({
-      margin: 10,
+      margin: 0,
       filename: "gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".pdf",
       image: { type: "jpeg", quality: 0.95 },
-      html2canvas: { scale: 1.5, useCORS: true, logging: false, windowWidth: fullW + 200, backgroundColor: "#ffffff" },
-      jsPDF: { orientation: fullW > padH ? "landscape" : "portrait", unit: "px", format: [fullW, padH], hotfixes: ["px_scaling"] },
+      html2canvas: { scale: 1.5, useCORS: true, logging: false, windowWidth: padW, width: fullW, height: fullH, backgroundColor: "#ffffff" },
+      jsPDF: { orientation: padW > padH ? "landscape" : "portrait", unit: "px", format: [padW, padH], hotfixes: ["px_scaling"] },
     }).from(el).save();
     toast("PDF downloaded.");
   } catch (e) { toast("PDF export failed: " + (e && e.message || e)); }
