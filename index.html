@@ -1959,7 +1959,33 @@
         <div class="hint" id="dispGridExpandHint" style="display:none">Use ▾ Expand all / ▸ Collapse all above the grid.</div>
       </div>
     </div>
-    <div class="field"><span class="seclabel">Quick filter rows (shown above the board)</span><div id="dispQfRows" class="disp-dims"></div></div>
+    <div id="dispGanttSec" style="display:none">
+      <div class="field"><span class="seclabel">Timeline field</span>
+        <select id="dispGanttDateField" style="width:100%"></select>
+        <div class="hint">Which date range drives each bar's position on the timeline.</div>
+      </div>
+      <div class="field"><span class="seclabel">Group rows by</span>
+        <select id="dispGanttGroup" style="width:100%">
+          <option value="">(flat — no groups)</option>
+          <option value="brand">Brand</option>
+          <option value="channel">Channel</option>
+          <option value="owner">Owner</option>
+          <option value="status">Lane</option>
+        </select>
+      </div>
+      <div class="field"><span class="seclabel">Zoom</span>
+        <select id="dispGanttZoom" style="width:100%">
+          <option value="12">Day</option>
+          <option value="28">Week</option>
+          <option value="60">Month</option>
+          <option value="120">Quarter</option>
+        </select>
+      </div>
+      <div class="field">
+        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="dispGanttDeps" /> Show dependency arrows</label>
+      </div>
+    </div>
+    <div class="field" id="dispQfRowsField"><span class="seclabel">Quick filter rows (shown above the board)</span><div id="dispQfRows" class="disp-dims"></div></div>
     <div class="modal-actions"><div class="spacer"></div><button id="dispClose">Done</button></div>
     <div class="hint" id="dispHint">Applies to the current view only — Board and Calendar are independent. Saved in this browser.</div>
   </div>
@@ -1987,8 +2013,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.33";
+const VERSION = "4.34";
 const CHANGELOG = [
+  "v4.34 — Display modal is now view-aware. (1) Heading reads 'Display on <view>' and the hint names the active view, so there's no confusion whether the panel applies to Board, Gantt, Grid, etc. (2) On Gantt, the Board-style card-dim picker is hidden and a Gantt-specific panel appears: Timeline field, Group by, Zoom, Dependency arrows — the same four controls the Gantt toolbar carries, now also reachable from the universal ⚏ Display button. State is one source of truth; either entry point updates the other immediately. (3) The quick-filter rows control is hidden on Gantt (it's noise there).",
   "v4.33 — Gantt polish: (1) Row heights now line up between the name column and the timeline — the group-header row is a fixed 28px on both sides instead of letting the name column grow with padding, so bars no longer drift out of alignment past the first group. (2) Bars are now thin 10px pills with the deliverable title as a small label BELOW the bar. The label is nowrap + overflow visible, so a two-day bar with a long title no longer eats the row, and the title just extends into empty timeline space to its right. (3) Dropped the 📊 icon from the Gantt view toggle.",
   "v4.32 — 📊 Gantt view. New view mode next to Planning: horizontal timeline, one row per deliverable, bars colored by your current Color-by choice. (1) Timeline field picker: Due→End (default), Due only, End only, Sprint week, or any custom date field. (2) Group by Brand / Channel / Owner / Lane (or flat). (3) Zoom: Day / Week / Month / Quarter. (4) Dependency arrows: every link marked 'Depends on' or 'Blocks' in v4.31 draws a predecessor → successor arrow (orthogonal, with arrowhead). (5) Print / PDF button: clean one-page export with no app chrome. (6) CSV export of the timeline rows with their deps.",
   "v4.31 — Mobile owner picker + dependency groundwork. (1) Tap the owner pill on any mobile task to swap or clear the owner inline (no round-trip through the full card modal); tapping an empty '＋ owner' pill assigns one. (2) Every linked deliverable chip in the card modal now has a cycle button for the dependency direction: ↔ Related (default, just a cross-reference) · ← Depends on (the linked one must finish first) · → Blocks (this one must finish before the linked one starts). Dep arrays are stored once per edge, on the dependent card. Lays the groundwork for the Gantt view (v4.32) to draw predecessor → successor arrows.",
@@ -7221,9 +7248,19 @@ function _buildDispList(labelText, arr, all) {
 }
 function renderDispSettings() {
   const grid = view === "grid";
-  document.getElementById("dispCardSec").style.display = grid ? "none" : "";
+  const gantt = view === "gantt";
+  // View-specific title + which section renders.
+  const viewLabel = { board: "Board", calendar: "Calendar", grid: "Grid", list: "List", gallery: "Gallery", notes: "Notes", planning: "Planning", gantt: "Gantt", mobile: "Mobile" }[view] || "Board";
+  const title = document.getElementById("dispTitle"); if (title) title.textContent = "Display on " + viewLabel;
+  const hint = document.getElementById("dispHint"); if (hint) hint.textContent = "Applies to " + viewLabel + " only. Saved in this browser.";
+  document.getElementById("dispCardSec").style.display = (grid || gantt) ? "none" : "";
   document.getElementById("dispGridSec").style.display = grid ? "" : "none";
-  renderDispQfRows();   // quick filter row toggles — shown on every view (the rows themselves live outside the card)
+  const gSec = document.getElementById("dispGanttSec"); if (gSec) gSec.style.display = gantt ? "" : "none";
+  // Quick-filter rows setting lives globally (it affects the row above the board, not inside any view's chrome);
+  // keep it visible on every view except Gantt, where it's noise.
+  const qfField = document.getElementById("dispQfRowsField"); if (qfField) qfField.style.display = gantt ? "none" : "";
+  if (gantt) return renderDispGantt();
+  renderDispQfRows();
   if (grid) return renderDispGrid();
   const ds = curDisp();
   const box = document.getElementById("dispDims"); box.innerHTML = "";
@@ -7313,6 +7350,38 @@ function renderDispQfRows() {
   });
 }
 // Grid view: choose which columns appear + the default sort.
+// Populate the Gantt-specific Display controls from the same state the toolbar uses, and wire changes back
+// through renderGantt(). Keeping both entries (toolbar + Display modal) wired to the same vars means a change
+// in either place takes effect immediately; no sync layer, no drift.
+function renderDispGantt() {
+  const dfSel = document.getElementById("dispGanttDateField");
+  if (dfSel && !dfSel.dataset.built) {
+    dfSel.innerHTML = "";
+    ganttDateFieldOptions().forEach(o => { const opt = document.createElement("option"); opt.value = o.v; opt.textContent = o.label; dfSel.appendChild(opt); });
+    dfSel.dataset.built = "1";
+    dfSel.onchange = () => { ganttDateField = dfSel.value; localStorage.setItem("planner-gantt-datefield", ganttDateField); const t = document.getElementById("ganttDateField"); if (t) t.value = ganttDateField; renderGantt(); };
+  }
+  if (dfSel) dfSel.value = ganttDateField;
+  const gSel = document.getElementById("dispGanttGroup");
+  if (gSel && !gSel.dataset.built) {
+    gSel.dataset.built = "1";
+    gSel.onchange = () => { ganttGroupBy = gSel.value; localStorage.setItem("planner-gantt-group", ganttGroupBy); const t = document.getElementById("ganttGroupBy"); if (t) t.value = ganttGroupBy; renderGantt(); };
+  }
+  if (gSel) gSel.value = ganttGroupBy;
+  const zSel = document.getElementById("dispGanttZoom");
+  if (zSel && !zSel.dataset.built) {
+    zSel.dataset.built = "1";
+    zSel.onchange = () => { ganttZoom = parseInt(zSel.value, 10); localStorage.setItem("planner-gantt-zoom", String(ganttZoom)); const t = document.getElementById("ganttZoom"); if (t) t.value = String(ganttZoom); renderGantt(); };
+  }
+  if (zSel) zSel.value = String(ganttZoom);
+  const dChk = document.getElementById("dispGanttDeps");
+  if (dChk && !dChk.dataset.built) {
+    dChk.dataset.built = "1";
+    dChk.onchange = () => { ganttShowDeps = dChk.checked; localStorage.setItem("planner-gantt-deps", ganttShowDeps ? "1" : "0"); const t = document.getElementById("ganttDeps"); if (t) t.checked = ganttShowDeps; renderGantt(); };
+  }
+  if (dChk) dChk.checked = ganttShowDeps;
+}
+
 function renderDispGrid() {
   const all = allGridColumns();
   const allKeys = all.map(c => c.key);
