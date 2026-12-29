@@ -1608,7 +1608,7 @@
     </label>
     <div style="flex:1"></div>
     <button class="ghost" id="ganttPrint" type="button" title="Print the chart scaled to fit one landscape page">🖨 Print</button>
-    <button class="ghost" id="ganttPdf" type="button" title="Save the full chart as a single-page PDF at natural size — no scaling, no pagination. Nothing is cut off.">↓ PDF</button>
+    <button class="ghost" id="ganttPdf" type="button" title="Save the chart as a multi-page printable PDF — landscape Letter, names column repeated on every page, timeline tiled across sheets at readable size.">↓ PDF</button>
     <button class="ghost" id="ganttXls" type="button" title="Download a real .xlsx with the Gantt blocked out — one row per deliverable, filled cells for each week the bar spans, colored to match the on-screen bar. Opens natively in Excel, Numbers, and Google Sheets.">↓ Excel</button>
     <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV (flat — title, dates, dependencies)">↓ CSV</button>
   </div>
@@ -2038,9 +2038,10 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.52";
+const VERSION = "4.53";
 const CHANGELOG = [
-  "v4.52 — Reverted v4.49/v4.50/v4.51 (Gantt text size picker + print boost). None of them actually solved readable print: scaling rowH broke the bar/label positions (labels crammed at the top of every row), and the 3× print boost made the name column big but left the timeline labels stacked. Back to the v4.48 behavior. Print readability for a dense Gantt is a real problem but the right fix needs more thought than I'd put in — likely a different output format (PDF export already works at natural size) or a true multi-page layout, not a scaling hack.",
+  "v4.53 — Gantt ↓ PDF is now a printable, tiled multi-page PDF. The old single-page PDF was one giant logical page sized to the full chart footprint — physical printers crushed it to one sheet, making text tiny. Now the chart is rasterized once via html2canvas, then stitched into landscape Letter pages at natural size: the names column is repeated on every page, and the timeline is tiled across sheets (plus down, when the row list is tall). Each sheet is independently readable. Default margins 24pt, names column takes up its natural width (capped at 30% of each page).",
+  "v4.52 — Reverted v4.49/v4.50/v4.51 (Gantt text size picker + print boost). None of them actually solved readable print: scaling rowH broke the bar/label positions (labels crammed at the top of every row), and the 3× print boost made the name column big but left the timeline labels stacked. Back to the v4.48 behavior.",
   "v4.47 — Gantt ↓ PDF button now downloads the PDF directly instead of opening the print dialog. The browser's only built-in route to a PDF is window.print(), which always shows the print dialog — so this uses html2pdf.js (html2canvas + jsPDF) lazy-loaded from CDN on first click. The chart expands to its full natural width behind the scenes, gets rasterized at 1.5× resolution, wrapped in a PDF sized to the exact footprint, and downloaded as gantt-<ws>-<date>.pdf. 🖨 Print is unchanged.",
   "v4.46 — Gantt output overhaul. Dropped the 'Print size' spread picker (v4.44/v4.45) — the slice approach made the output worse. Now two cleanly-separated actions: 🖨 Print = scaled to fit one landscape page (same as before, no picker); ↓ PDF = brand-new, saves the full chart as a single-page PDF at NATURAL size (no scaling, no pagination, nothing clipped). The PDF button injects a dynamic @page rule sized to the chart's pixel footprint, so Chrome's 'Save as PDF' destination outputs one large page containing the whole timeline — ideal for sharing, zooming, or viewing on screen.",
   "v4.45 — Gantt print 'Spread N pages' now actually paginates horizontally. The v4.44 version just made the canvas N× wider and asked Chrome to tile it — but Chrome only paginates vertically, so the right edge got clipped off every page. New approach: build N standalone slice clones of the Gantt wrap, each clipped to a different timeline window via CSS transform + overflow:hidden, stacked with page-break-after. The names column repeats on every page so each sheet is self-labeled.",
@@ -7009,30 +7010,97 @@ function loadHtml2Pdf() {
   });
   return _html2pdfLoading;
 }
+// Printable multi-page PDF. The old single-page PDF was one giant logical page that physical printers
+// crushed to tiny text. This one tiles the chart onto standard landscape Letter pages at natural size, with
+// the name column repeated on every page so each sheet is readable on its own.
+//
+// Approach: render the whole gantt-wrap to one big canvas via html2canvas (bundled with html2pdf.js), then
+// stitch each PDF page out of two slices of that canvas — (1) the names column, always from x=0..namesW, and
+// (2) a horizontal slice of the timeline. Rows are vertically sliced per page too, so tall charts paginate
+// down as well as across.
 async function savePdfGantt() {
   try {
-    toast("Preparing PDF…");
+    toast("Preparing printable PDF…");
     await loadHtml2Pdf();
   } catch (e) { toast("Could not load PDF renderer. Check your internet connection and retry."); return; }
   document.body.classList.add("pdf-mode");
-  // Two rAFs so the browser reflows under pdf-mode before we measure: once to apply the class, once for
-  // layout to settle. Without this the scrollWidth/scrollHeight read stale pre-mode values.
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const el = document.getElementById("ganttWrap");   // capture just the chart, not the toolbar
-  const fullW = (el && el.scrollWidth) || 1000;
-  const fullH = (el && el.scrollHeight) || 800;
-  const padW = fullW + 40;
-  const padH = fullH + 40;
+  const wrap = document.getElementById("ganttWrap");
+  const namesEl = document.getElementById("ganttNames");
+  if (!wrap || !namesEl) {
+    document.body.classList.remove("pdf-mode");
+    toast("Gantt not ready for export.");
+    return;
+  }
+  const fullW = wrap.scrollWidth || 1000;
+  const fullH = wrap.scrollHeight || 800;
+  const namesW = namesEl.offsetWidth || 240;
   try {
-    await window.html2pdf().set({
-      margin: 0,
-      filename: "gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".pdf",
-      image: { type: "jpeg", quality: 0.95 },
-      html2canvas: { scale: 1.5, useCORS: true, logging: false, windowWidth: padW, width: fullW, height: fullH, backgroundColor: "#ffffff" },
-      jsPDF: { orientation: padW > padH ? "landscape" : "portrait", unit: "px", format: [padW, padH], hotfixes: ["px_scaling"] },
-    }).from(el).save();
-    toast("PDF downloaded.");
-  } catch (e) { toast("PDF export failed: " + (e && e.message || e)); }
+    const renderScale = 2;   // supersample for crisp print
+    const bigCanvas = await window.html2canvas(wrap, {
+      scale: renderScale, useCORS: true, logging: false,
+      width: fullW, height: fullH, windowWidth: fullW + 40,
+      backgroundColor: "#ffffff",
+    });
+    // jsPDF lives at window.jspdf.jsPDF when html2pdf's bundle has loaded. Fall back where some builds
+    // expose it at window.jsPDF directly.
+    const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+    if (!jsPDFCtor) throw new Error("jsPDF constructor not found on html2pdf bundle");
+    const pdf = new jsPDFCtor({ orientation: "landscape", unit: "pt", format: "letter" });
+    const pageWpt = pdf.internal.pageSize.getWidth();   // ~792pt
+    const pageHpt = pdf.internal.pageSize.getHeight();  // ~612pt
+    const marginPt = 24;
+    const innerWpt = pageWpt - 2 * marginPt;
+    const innerHpt = pageHpt - 2 * marginPt;
+    const pxPerPt = 96 / 72;   // CSS px per PDF point at 96dpi
+    const bigCssW = bigCanvas.width / renderScale;
+    const bigCssH = bigCanvas.height / renderScale;
+    // Reserve the names column at its natural width (plus a little padding), capped at 30% of the page so a
+    // very wide names column doesn't eat the timeline area.
+    const nameSlotPt = Math.min((namesW + 8) / pxPerPt, innerWpt * 0.3);
+    const timeSlotPt = innerWpt - nameSlotPt;
+    const nameSlotCssW = nameSlotPt * pxPerPt;
+    const timeSlotCssW = timeSlotPt * pxPerPt;
+    const pageSlotCssH = innerHpt * pxPerPt;
+    const timelineCssW = Math.max(0, bigCssW - namesW);
+    const colPages = Math.max(1, Math.ceil(timelineCssW / timeSlotCssW));
+    const rowPages = Math.max(1, Math.ceil(bigCssH / pageSlotCssH));
+    const totalPages = colPages * rowPages;
+    toast("Rendering " + totalPages + " page" + (totalPages > 1 ? "s" : "") + "…");
+    const tmp = document.createElement("canvas");
+    const ctx = tmp.getContext("2d");
+    let pageIndex = 0;
+    for (let rp = 0; rp < rowPages; rp++) {
+      // Vertical slice window in canvas device px
+      const srcY = rp * pageSlotCssH * renderScale;
+      const srcH = Math.min(pageSlotCssH * renderScale, bigCanvas.height - srcY);
+      for (let cp = 0; cp < colPages; cp++) {
+        if (pageIndex > 0) pdf.addPage();
+        // Names slice: always full names column
+        const namesSrcW = namesW * renderScale;
+        // Timeline slice for this column page
+        const timeStartCss = namesW + cp * timeSlotCssW;
+        const timeEndCss = Math.min(timeStartCss + timeSlotCssW, bigCssW);
+        const timeSrcX = timeStartCss * renderScale;
+        const timeSrcW = Math.max(0, (timeEndCss - timeStartCss) * renderScale);
+        // Composite names + timeline slice on a temp canvas
+        tmp.width = namesSrcW + timeSrcW;
+        tmp.height = srcH;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, tmp.width, tmp.height);
+        ctx.drawImage(bigCanvas, 0, srcY, namesSrcW, srcH, 0, 0, namesSrcW, srcH);
+        if (timeSrcW > 0) ctx.drawImage(bigCanvas, timeSrcX, srcY, timeSrcW, srcH, namesSrcW, 0, timeSrcW, srcH);
+        // Convert composite dims from device px → CSS px → pt, then draw into the page.
+        const compositeWpt = (nameSlotPt) + (timeSrcW / renderScale / pxPerPt);
+        const compositeHpt = srcH / renderScale / pxPerPt;
+        const imgData = tmp.toDataURL("image/jpeg", 0.92);
+        pdf.addImage(imgData, "JPEG", marginPt, marginPt, compositeWpt, compositeHpt);
+        pageIndex++;
+      }
+    }
+    pdf.save("gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".pdf");
+    toast("PDF downloaded (" + totalPages + " page" + (totalPages > 1 ? "s" : "") + ").");
+  } catch (e) { toast("PDF export failed: " + (e && e.message || e)); console.error(e); }
   finally { document.body.classList.remove("pdf-mode"); }
 }
 // ── Minimal .xlsx builder ───────────────────────────────────────────────────────────────────────────────
