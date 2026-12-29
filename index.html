@@ -1597,7 +1597,8 @@
     </label>
     <div style="flex:1"></div>
     <button class="ghost" id="ganttPrint" type="button" title="Print or save as PDF (clean, no app chrome)">🖨 Print / PDF</button>
-    <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV">↓ CSV</button>
+    <button class="ghost" id="ganttXls" type="button" title="Download as Excel (.xls) with the Gantt blocked out — one row per deliverable, filled cells for each week the bar spans, colored to match the on-screen bar.">↓ Excel</button>
+    <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV (flat — title, dates, dependencies)">↓ CSV</button>
   </div>
   <div class="gantt-wrap" id="ganttWrap">
     <div class="gantt-names" id="ganttNames"></div>
@@ -2020,8 +2021,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.40";
+const VERSION = "4.41";
 const CHANGELOG = [
+  "v4.41 — Gantt print + Excel. (1) Print now scales the whole chart to fit the landscape page width (uses CSS zoom on the gantt container before calling window.print). The old output clipped anything past ~May; now the full year prints on one page. (2) New ↓ Excel toolbar button — downloads an .xls where each deliverable is a row and each week is a column. Cells inside the card's date span are filled with the bar's color; merged month-header row above. Opens natively in Excel/Numbers/Sheets.",
   "v4.40 — Gantt timeline window now snaps to full months on both ends. Previously minD was snapped to the Sunday before the earliest bar — for a Feb 28 bar, that opened the timeline on Feb 22 and labeled the trailing 6-day sliver 'W1' of Feb, placing the bar under what read like the first week of the month. Now Feb opens on Feb 1 and labels W1–W4 as actual weeks of February, so a Feb 28 bar lands under W4 where you'd expect.",
   "v4.39 — Gantt Timeline-field dropdown now rebuilds on every render instead of caching after first use. Fixes: switching workspace (Planner ↔ Innovation) was keeping the previous workspace's custom date-field options in the dropdown, so when Jason opened Gantt on Innovation after it was first opened on Planner, he saw only the four built-in options and none of Innovation's date fields (MABD, MADO, PO Date, etc.).",
   "v4.38 — Gantt dependency conflicts are now flagged. When a successor's start is on or before its predecessor's end (violates finish-to-start), the arrow draws in red dashed style and a '⚠ Fix' badge appears on the successor's bar. Clicking the badge confirms a shift to the day after the latest violating predecessor's end — original duration preserved when both Due and End are set. Works for Due→End, Due only, End only, Sprint week, and custom date-field timelines.",
@@ -6923,9 +6925,91 @@ function printGantt() {
   document.body.classList.add("print-gantt");
   const header = document.getElementById("printHeader");
   if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
-  const onAfter = () => { document.body.classList.remove("print-gantt"); window.removeEventListener("afterprint", onAfter); };
+  // Scale to fit landscape letter page width. Chrome clips content beyond ~1050 CSS px on landscape; our
+  // timeline can be 2-3x wider for a full year, so cards past May were being cut off. CSS `zoom` resizes the
+  // laid-out box (unlike transform:scale, which just visually shrinks without changing layout).
+  const g = document.getElementById("gantt");
+  const rows = document.getElementById("ganttRows");
+  if (g && rows) {
+    const targetW = 1050;
+    const natW = 240 + (rows.scrollWidth || 0);   // 240 = names column width
+    if (natW > targetW) { g.style.zoom = (targetW / natW).toFixed(3); }
+  }
+  const onAfter = () => {
+    if (g) g.style.zoom = "";
+    document.body.classList.remove("print-gantt");
+    window.removeEventListener("afterprint", onAfter);
+  };
   window.addEventListener("afterprint", onAfter);
-  window.print();
+  setTimeout(() => window.print(), 50);
+}
+// Export the Gantt as an .xls spreadsheet with the bars blocked out as filled cells per week. Excel opens an
+// HTML table fine when the extension is .xls; this avoids a build-time dep on a real xlsx library and still
+// gives colored week cells, merged month headers, and the deliverable metadata columns the CSV has.
+function exportGanttXls() {
+  const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
+  if (!items.length) { toast("No deliverables on the current timeline field."); return; }
+  // Timeline window (same math as renderGantt — snap to full months so the week columns line up cleanly).
+  let minD = items[0].r.start, maxD = items[0].r.end;
+  items.forEach(x => { if (x.r.start < minD) minD = x.r.start; if (x.r.end > maxD) maxD = x.r.end; });
+  const sms = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(1); return ymd(d); };
+  const sme = (iso) => { const d = new Date(iso + "T00:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); return ymd(d); };
+  minD = sms(minD); maxD = sme(maxD);
+  // Build the week column list. Each week starts on a Sunday that may precede the month's first day.
+  const weeks = [];
+  const wkCur = new Date(minD + "T00:00:00");
+  wkCur.setDate(wkCur.getDate() - wkCur.getDay());   // back up to Sunday
+  const maxDate = new Date(maxD + "T00:00:00");
+  while (wkCur <= maxDate) {
+    const start = ymd(wkCur);
+    const endD = new Date(wkCur); endD.setDate(endD.getDate() + 6);
+    weeks.push({ start, end: ymd(endD), m: wkCur.getMonth(), y: wkCur.getFullYear(), d: wkCur.getDate() });
+    wkCur.setDate(wkCur.getDate() + 7);
+  }
+  // Group weeks by month for the merged header row.
+  const monthGroups = []; let lastKey = "";
+  weeks.forEach((w, i) => { const k = w.y + "-" + w.m; if (k !== lastKey) { monthGroups.push({ label: MONTHS[w.m].slice(0, 3) + " " + w.y, span: 1, startIdx: i }); lastKey = k; } else { monthGroups[monthGroups.length - 1].span++; } });
+  // Color lookup per card (uses the same color-by rule as the on-screen bars).
+  const colorFor = (c) => (ganttBarColor(c) || "#f07830");
+  const META = ["Title", "Brand", "Channel", "Owner", "Lane", "Start", "End"];
+  let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>td,th{border:1px solid #c9ced8;font-family:Arial;font-size:11px;padding:3px 6px;}th{background:#eef0f4;font-weight:700;text-align:center;}td.name{text-align:left;max-width:280px;}td.wk{text-align:center;width:28px;}</style></head><body>';
+  html += "<table border='1' cellspacing='0' cellpadding='3'>";
+  // Row 1: meta column headers (spanning 2 rows) + month groups (each spans its week count)
+  html += "<tr>";
+  META.forEach(h => html += "<th rowspan='2'>" + esc(h) + "</th>");
+  monthGroups.forEach(mg => html += "<th colspan='" + mg.span + "'>" + esc(mg.label) + "</th>");
+  html += "</tr>";
+  // Row 2: week-start day numbers
+  html += "<tr>";
+  weeks.forEach(w => html += "<th>" + w.d + "</th>");
+  html += "</tr>";
+  // Rows: one per card
+  items.forEach(x => {
+    const c = x.c;
+    const color = colorFor(c);
+    const startIdx = weeks.findIndex(w => w.end >= x.r.start);
+    const endIdx = (() => { for (let i = weeks.length - 1; i >= 0; i--) if (weeks[i].start <= x.r.end) return i; return -1; })();
+    html += "<tr>";
+    html += "<td class='name'>" + esc(c.title || "") + "</td>";
+    html += "<td>" + esc(c.brand || "") + "</td>";
+    html += "<td>" + esc(c.channel || "") + "</td>";
+    html += "<td>" + esc(c.owner || "") + "</td>";
+    html += "<td>" + esc(c.status || "") + "</td>";
+    html += "<td>" + esc(x.r.start) + "</td>";
+    html += "<td>" + esc(x.r.end) + "</td>";
+    weeks.forEach((w, i) => {
+      const inBar = (startIdx >= 0 && i >= startIdx && i <= endIdx);
+      html += inBar ? ("<td class='wk' style='background:" + color + ";'>&nbsp;</td>") : "<td class='wk'>&nbsp;</td>";
+    });
+    html += "</tr>";
+  });
+  html += "</table></body></html>";
+  const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".xls";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function exportGanttCsv() {
   const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
@@ -11248,6 +11332,7 @@ async function init() {
   const gZ = document.getElementById("ganttZoom"); if (gZ) gZ.onchange = () => { ganttZoom = parseInt(gZ.value, 10); localStorage.setItem("planner-gantt-zoom", String(ganttZoom)); renderGantt(); };
   const gDP = document.getElementById("ganttDeps"); if (gDP) gDP.onchange = () => { ganttShowDeps = gDP.checked; localStorage.setItem("planner-gantt-deps", ganttShowDeps ? "1" : "0"); renderGantt(); };
   const gPr = document.getElementById("ganttPrint"); if (gPr) gPr.onclick = printGantt;
+  const gXl = document.getElementById("ganttXls"); if (gXl) gXl.onclick = exportGanttXls;
   const gCs = document.getElementById("ganttCsv"); if (gCs) gCs.onclick = exportGanttCsv;
   // Mobile toggle button in header — remembers user choice so it sticks across sessions.
   const mobBtn = document.getElementById("mobileToggleBtn");
