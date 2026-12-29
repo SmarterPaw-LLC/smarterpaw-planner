@@ -2050,9 +2050,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.50";
+const VERSION = "4.51";
 const CHANGELOG = [
-  "v4.50 — Gantt text size now carries into print + PDF. v4.49 forced --gts back to 1 in the print/PDF styles, which read as 'the setting does nothing to output.' Removed those overrides so the picked size is honored everywhere, and row height now scales with the setting so bigger labels have vertical room (bar + arrow positions stay anchored to the row top, so dep arrows still land on bar centers). Print's fit-to-page zoom is width-based, so taller rows just take more vertical space on the page; the font grows relative to the bars — which is what makes print more readable.",
+  "v4.51 — Gantt print now actually prints BIG. Root cause of why v4.49/v4.50 still came out tiny: the fit-to-page zoom (~0.5 to cram 9+ months onto a landscape sheet) was shrinking the user's text scale right back down — 11px × 1.5 scale × 0.5 fit-zoom = 8.25px on paper, barely different from 5.5px baseline. Fix: before print, ganttTextScale is multiplied by 3× and the chart is re-rendered, so a 'Normal' setting (1.0) prints at 33px DOM → 16.5px paper, and 'Large' (1.3) prints at 21.5px paper. The chart may now span multiple pages vertically when rows are tall — Chrome paginates vertically cleanly, so this is the right trade. After print, screen scale is restored. The on-screen picker is unchanged; this just makes PRINT honor it meaningfully instead of cancelling it out.",
   "v4.49 — Gantt text size picker (Small / Normal / Large / X-Large / XX-Large) in Display → Gantt. Scales font sizes in the name column, timeline headers, and bar labels via a CSS variable (--gts).",
   "v4.48 — Gantt PDF fix. v4.47's output came out mostly blank — only the toolbar made it in. The gantt-wrap has `flex: 1 1 0` so when I set the parent #gantt to `height: auto` the wrap collapsed to zero height, html2canvas captured nothing below the toolbar. Fix: pdf-mode now sets `flex: none` on wrap/names/main, hides the toolbar, and captures #ganttWrap directly. Also added a double requestAnimationFrame so layout settles before we measure scrollWidth/scrollHeight. PDF now contains the full chart as expected.",
   "v4.47 — Gantt ↓ PDF button now downloads the PDF directly instead of opening the print dialog. The browser's only built-in route to a PDF is window.print(), which always shows the print dialog — so this uses html2pdf.js (html2canvas + jsPDF) lazy-loaded from CDN on first click. The chart expands to its full natural width behind the scenes, gets rasterized at 1.5× resolution, wrapped in a PDF sized to the exact footprint, and downloaded as gantt-<ws>-<date>.pdf. 🖨 Print is unchanged.",
@@ -7002,18 +7002,35 @@ function ganttShiftSuccessor(card, predEnd) {
   toast("Shifted to " + newStart + ".");
 }
 
+// Boost factor on top of the user's text scale when printing. The fit-to-page zoom (CSS zoom = pageW/natW)
+// shrinks the chart to one landscape sheet, which drags text with it — a 0.5 zoom on 11px becomes 5.5px on
+// paper, which is what Jason has been complaining about. Doubling the scale before the zoom cancels most of
+// that shrink: 22px × 0.5 = 11px on paper. Higher picker values push it further, with multi-page vertical
+// pagination kicking in when rows get tall enough.
+const GANTT_PRINT_BOOST = 3;
 function printGantt() {
   document.body.classList.add("print-gantt");
   const header = document.getElementById("printHeader");
   if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
   const g = document.getElementById("gantt");
+  // Bump Gantt text scale for print: re-render with a boosted scale so rowH, fonts, and label positions all
+  // grow together, then print, then restore. Dep arrow math uses rowH so this keeps arrows aligned to bars.
+  const originalScale = ganttTextScale;
+  ganttTextScale = originalScale * GANTT_PRINT_BOOST;
+  renderGantt();
   const rows = document.getElementById("ganttRows");
   if (g && rows) {
     const pageW = 1050, namesW = 240;
     const natW = namesW + (rows.scrollWidth || 0);
     if (natW > pageW) g.style.zoom = (pageW / natW).toFixed(3);
   }
-  const onAfter = () => { if (g) g.style.zoom = ""; document.body.classList.remove("print-gantt"); window.removeEventListener("afterprint", onAfter); };
+  const onAfter = () => {
+    if (g) g.style.zoom = "";
+    document.body.classList.remove("print-gantt");
+    ganttTextScale = originalScale;
+    renderGantt();
+    window.removeEventListener("afterprint", onAfter);
+  };
   window.addEventListener("afterprint", onAfter);
   setTimeout(() => window.print(), 50);
 }
