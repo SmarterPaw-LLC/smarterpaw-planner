@@ -2020,8 +2020,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.38";
+const VERSION = "4.39";
 const CHANGELOG = [
+  "v4.39 — Gantt Timeline-field dropdown now rebuilds on every render instead of caching after first use. Fixes: switching workspace (Planner ↔ Innovation) was keeping the previous workspace's custom date-field options in the dropdown, so when Jason opened Gantt on Innovation after it was first opened on Planner, he saw only the four built-in options and none of Innovation's date fields (MABD, MADO, PO Date, etc.).",
   "v4.38 — Gantt dependency conflicts are now flagged. When a successor's start is on or before its predecessor's end (violates finish-to-start), the arrow draws in red dashed style and a '⚠ Fix' badge appears on the successor's bar. Clicking the badge confirms a shift to the day after the latest violating predecessor's end — original duration preserved when both Due and End are set. Works for Due→End, Due only, End only, Sprint week, and custom date-field timelines.",
   "v4.37 — Gantt name column and timeline are now Y-aligned. The timeline has a 44px sticky timescale at the top, so content there starts at y=44; the names column had no equivalent header, so its first row sat at y=0 and every row was 44px higher than its bar. Added a matching sticky spacer on the names column.",
   "v4.36 — Gantt navigation: (1) Vertical scroll is now synced between the name column and the timeline — scrolling either moves both, so names and bars stay side-by-side. (2) Clicking a name in the left column now smooth-scrolls the timeline horizontally to that card's bar (useful when the bar is far off-screen). Clicking the bar itself still opens the card modal; double-click on a name opens it too.",
@@ -6693,14 +6694,18 @@ function daysBetween(aYmd, bYmd) {
   return Math.round((b.getTime() - a.getTime()) / 86400000);
 }
 function renderGantt() {
-  // Populate toolbar selects (only on first entry — options change if fieldsList changes).
+  // Repopulate the Timeline-field dropdown every render — options come from fieldsList (custom date fields),
+  // which changes when the user switches workspace (Planner ↔ Innovation each carry their own fields). The
+  // previous "build once" cache stuck the Planner options into Innovation and vice versa.
   const sel = document.getElementById("ganttDateField");
-  if (sel && !sel.dataset.built) {
+  if (sel) {
+    const curVal = ganttDateField;
     sel.innerHTML = "";
     ganttDateFieldOptions().forEach(o => { const opt = document.createElement("option"); opt.value = o.v; opt.textContent = o.label; sel.appendChild(opt); });
-    sel.dataset.built = "1";
+    sel.value = curVal;
+    if (sel.value !== curVal) sel.value = "due_end";   // stored pref points at a field this workspace doesn't have → fall back
+    ganttDateField = sel.value;
   }
-  if (sel) sel.value = ganttDateField;
   const gsel = document.getElementById("ganttGroupBy"); if (gsel) gsel.value = ganttGroupBy;
   const zsel = document.getElementById("ganttZoom"); if (zsel) zsel.value = String(ganttZoom);
   const dChk = document.getElementById("ganttDeps"); if (dChk) dChk.checked = ganttShowDeps;
@@ -7443,13 +7448,19 @@ function renderDispQfRows() {
 // in either place takes effect immediately; no sync layer, no drift.
 function renderDispGantt() {
   const dfSel = document.getElementById("dispGanttDateField");
-  if (dfSel && !dfSel.dataset.built) {
+  if (dfSel) {
+    // Rebuild options every time so a workspace switch picks up this workspace's custom date fields.
+    const curVal = ganttDateField;
     dfSel.innerHTML = "";
     ganttDateFieldOptions().forEach(o => { const opt = document.createElement("option"); opt.value = o.v; opt.textContent = o.label; dfSel.appendChild(opt); });
-    dfSel.dataset.built = "1";
-    dfSel.onchange = () => { ganttDateField = dfSel.value; localStorage.setItem("planner-gantt-datefield", ganttDateField); const t = document.getElementById("ganttDateField"); if (t) t.value = ganttDateField; renderGantt(); };
+    dfSel.value = curVal;
+    if (dfSel.value !== curVal) dfSel.value = "due_end";
+    ganttDateField = dfSel.value;
+    if (!dfSel.dataset.bound) {
+      dfSel.dataset.bound = "1";
+      dfSel.onchange = () => { ganttDateField = dfSel.value; localStorage.setItem("planner-gantt-datefield", ganttDateField); const t = document.getElementById("ganttDateField"); if (t) t.value = ganttDateField; renderGantt(); };
+    }
   }
-  if (dfSel) dfSel.value = ganttDateField;
   const gSel = document.getElementById("dispGanttGroup");
   if (gSel && !gSel.dataset.built) {
     gSel.dataset.built = "1";
