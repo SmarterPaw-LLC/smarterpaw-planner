@@ -2013,8 +2013,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.35";
+const VERSION = "4.36";
 const CHANGELOG = [
+  "v4.36 — Gantt navigation: (1) Vertical scroll is now synced between the name column and the timeline — scrolling either moves both, so names and bars stay side-by-side. (2) Clicking a name in the left column now smooth-scrolls the timeline horizontally to that card's bar (useful when the bar is far off-screen). Clicking the bar itself still opens the card modal; double-click on a name opens it too.",
   "v4.35 — Gantt dependency arrows now land on the bar's center instead of the row's center. Bars sit near the top of each row (top:6, height:10 = center at y:11), while the title label sits below them at y:18, so the old rowH/2 math was dropping the arrowhead right onto the label text.",
   "v4.34 — Display modal is now view-aware. (1) Heading reads 'Display on <view>' and the hint names the active view, so there's no confusion whether the panel applies to Board, Gantt, Grid, etc. (2) On Gantt, the Board-style card-dim picker is hidden and a Gantt-specific panel appears: Timeline field, Group by, Zoom, Dependency arrows — the same four controls the Gantt toolbar carries, now also reachable from the universal ⚏ Display button. State is one source of truth; either entry point updates the other immediately. (3) The quick-filter rows control is hidden on Gantt (it's noise there).",
   "v4.33 — Gantt polish: (1) Row heights now line up between the name column and the timeline — the group-header row is a fixed 28px on both sides instead of letting the name column grow with padding, so bars no longer drift out of alignment past the first group. (2) Bars are now thin 10px pills with the deliverable title as a small label BELOW the bar. The label is nowrap + overflow visible, so a two-day bar with a long title no longer eats the row, and the title just extends into empty timeline space to its right. (3) Dropped the 📊 icon from the Gantt view toggle.",
@@ -6700,6 +6701,16 @@ function renderGantt() {
   const rows = document.getElementById("ganttRows");
   const scale = document.getElementById("ganttTimescale");
   const svg = document.getElementById("ganttDepsSvg");
+  const main = document.getElementById("ganttMain");
+  // Sync vertical scroll between the fixed-left name column and the scrollable timeline — once per Gantt life,
+  // guarded by dataset so re-renders don't stack listeners. _sync flag prevents the mirrored scroll from feeding
+  // back and double-firing.
+  if (names && main && !main.dataset.vsync) {
+    main.dataset.vsync = "1";
+    let _sync = false;
+    main.addEventListener("scroll", () => { if (_sync) { _sync = false; return; } _sync = true; names.scrollTop = main.scrollTop; }, { passive: true });
+    names.addEventListener("scroll", () => { if (_sync) { _sync = false; return; } _sync = true; main.scrollTop = names.scrollTop; }, { passive: true });
+  }
   names.innerHTML = ""; rows.innerHTML = ""; scale.innerHTML = ""; svg.innerHTML = "";
   if (!items.length) {
     const e = document.createElement("div"); e.className = "empty"; e.style.padding = "40px 20px"; e.style.textAlign = "center"; e.style.color = "var(--muted)";
@@ -6762,7 +6773,14 @@ function renderGantt() {
     groups.get(k).forEach(x => {
       const name = document.createElement("div"); name.className = "gn-row"; name.style.height = rowH + "px";
       name.innerHTML = '<span class="gn-title">' + esc(x.c.title || "(untitled)") + '</span>' + (x.c.owner ? '<span class="gn-sub">' + esc(x.c.owner) + '</span>' : "");
-      name.onclick = () => openModal(x.c);
+      // Click a name = scroll the timeline to that card's bar (not open the modal — click the bar itself to
+      // open). Double-click still opens, for people who want that affordance on the name column.
+      name.onclick = () => {
+        const main = document.getElementById("ganttMain");
+        const left = (rowRects[x.c.id] && rowRects[x.c.id].startPx) || 0;
+        if (main) main.scrollTo({ left: Math.max(0, left - 60), behavior: "smooth" });
+      };
+      name.ondblclick = () => openModal(x.c);
       names.appendChild(name);
       const row = document.createElement("div"); row.className = "gr-row"; row.style.width = totalW + "px";
       // Weekly grid lines
