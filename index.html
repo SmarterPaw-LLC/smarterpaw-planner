@@ -1331,6 +1331,40 @@
   #mobileQuickAdd .mqa-cancel { background: var(--panel-2); color: var(--text); border: 1px solid var(--line) !important; }
   #mobileQuickAdd .mqa-save { background: var(--accent); color: #fff; }
 
+  /* ── Gantt view ─────────────────────────────────────────────── */
+  #gantt { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+  .gantt-toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; flex-wrap: wrap; }
+  .gantt-toolbar .gantt-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+  .gantt-toolbar .gantt-ctl select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 5px 8px; border-radius: 6px; font-size: 12px; text-transform: none; font-weight: 400; letter-spacing: 0; }
+  .gantt-wrap { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
+  .gantt-names { flex: 0 0 240px; border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; background: var(--panel); }
+  .gantt-names .gn-group { padding: 10px 12px 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
+  .gantt-names .gn-group .gn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .gantt-names .gn-group:first-child { border-top: none; }
+  .gantt-names .gn-row { padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--text); overflow: hidden; }
+  .gantt-names .gn-row:hover { background: var(--panel-2); }
+  .gantt-names .gn-row .gn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gantt-names .gn-row .gn-sub { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .gantt-main { flex: 1 1 0; min-width: 0; overflow: auto; position: relative; background: var(--bg); }
+  .gantt-timescale { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; height: 44px; }
+  .gantt-timescale .gt-month { border-right: 1px solid var(--line); padding: 4px 8px; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; flex: none; }
+  .gantt-timescale .gt-month .gt-m-label { color: var(--text); }
+  .gantt-timescale .gt-month .gt-weeks { display: flex; gap: 0; font-size: 9px; color: var(--muted); font-weight: 500; }
+  .gantt-timescale .gt-month .gt-weeks span { flex: 1; border-left: 1px solid var(--line); padding-left: 2px; }
+  .gantt-timescale .gt-month .gt-weeks span:first-child { border-left: none; }
+  .gantt-rows { position: relative; }
+  .gantt-rows .gr-group { height: 28px; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); }
+  .gantt-rows .gr-row { position: relative; height: 32px; border-bottom: 1px solid var(--line); }
+  .gantt-rows .gr-row .gr-week-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .4; pointer-events: none; }
+  .gantt-rows .gr-row .gr-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); opacity: .6; pointer-events: none; z-index: 2; }
+  .gantt-rows .gr-row .gr-bar { position: absolute; top: 4px; bottom: 4px; min-width: 6px; background: var(--accent); border-radius: 4px; color: #fff; font-size: 11px; padding: 0 8px; display: flex; align-items: center; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .gantt-rows .gr-row .gr-bar:hover { filter: brightness(1.15); }
+  .gantt-rows .gr-row .gr-bar.done { opacity: .55; text-decoration: line-through; }
+  .gantt-rows .gr-row .gr-bar .gr-bar-meta { opacity: .8; margin-left: 8px; font-size: 10px; }
+  .gantt-deps { position: absolute; top: 44px; left: 0; pointer-events: none; z-index: 1; }
+  .gantt-deps .dep-line { stroke: var(--accent); stroke-width: 1.5; fill: none; opacity: .8; }
+  .gantt-deps .dep-arrow { fill: var(--accent); opacity: .8; }
+
   /* When mobile view is active, hide the desktop chrome that'd compete for space. */
   body.mobile-active #quickFilters,
   body.mobile-active #activeFilters,
@@ -1355,7 +1389,18 @@
     html, body { height:auto !important; overflow:visible !important; display:block !important; background:#fff !important; }
     header, #quickFilters, #activeFilters, .overlay, #calTray, #trayToggle, .cal-controls, #headerCollapse { display:none !important; }
     #printHeader { display:block !important; font-size:14px; font-weight:700; color:#15181f; margin:0 0 12px; }
-    #board, #calendar, #grid, #list, .cal-main { height:auto !important; overflow:visible !important; display:block !important; }
+    #board, #calendar, #grid, #list, #gantt, .cal-main { height:auto !important; overflow:visible !important; display:block !important; }
+    /* Gantt print: let the whole chart lay out (no inner scroll), scale to fit by leaving width:auto, print the
+       bars + dependency arrows so the output is a real timeline you can hand to someone. */
+    body.print-gantt > *:not(#gantt):not(#printHeader) { display:none !important; }
+    #gantt { padding: 0 !important; }
+    .gantt-toolbar { display: none !important; }
+    .gantt-wrap { overflow: visible !important; }
+    .gantt-names, .gantt-main { overflow: visible !important; }
+    .gantt-timescale { position: static !important; }
+    .gantt-rows .gr-bar { color: #fff !important; }
+    .gantt-deps .dep-line { stroke: #4b5563 !important; }
+    .gantt-deps .dep-arrow { fill: #4b5563 !important; }
     .board { overflow:visible !important; }
     .col-body { overflow:visible !important; max-height:none !important; }
     .cal-grid-wrap, .grid-wrap, .list-body { overflow:visible !important; height:auto !important; max-height:none !important; border:none !important; }
@@ -1375,7 +1420,7 @@
   <div class="status-dot" id="syncStatus"><span class="d"></span><span class="t">…</span></div>
   <button id="userBtn" class="user-btn" title="Filter to your work (click to change)">You: <b id="userBtnName">All</b> ▾</button>
   <button id="alertsBtn" class="user-btn" title="Toggle filter to red-alert cards only. The number is how many are currently flagged.">🚨 <span id="alertsBtnCount">0 alerts</span></button>
-  <div class="seg" id="viewToggle"><button data-v="board" class="active">Board</button><button data-v="calendar">Calendar</button><button data-v="grid">Grid</button><button data-v="list">List</button><button data-v="gallery">Gallery</button><button data-v="notes">Notes</button><button data-v="planning">📋 Planning</button></div>
+  <div class="seg" id="viewToggle"><button data-v="board" class="active">Board</button><button data-v="calendar">Calendar</button><button data-v="grid">Grid</button><button data-v="list">List</button><button data-v="gallery">Gallery</button><button data-v="notes">Notes</button><button data-v="gantt">📊 Gantt</button><button data-v="planning">📋 Planning</button></div>
   <button id="mobileToggleBtn" class="user-btn" title="Toggle mobile view">📱 Mobile</button>
   <button class="primary orange" id="addBtn">+ Deliverable</button>
   <div class="header-spacer"></div>
@@ -1510,6 +1555,44 @@
     <div class="mqa-footer">
       <button class="mqa-cancel" id="mqaCancel">Cancel</button>
       <button class="mqa-save" id="mqaSave">Add task</button>
+    </div>
+  </div>
+</div>
+<div id="gantt">
+  <div class="gantt-toolbar">
+    <label class="gantt-ctl">Timeline:
+      <select id="ganttDateField" title="Which date range drives each bar's position"></select>
+    </label>
+    <label class="gantt-ctl">Group by:
+      <select id="ganttGroupBy" title="Rows are grouped under these headers">
+        <option value="">(flat)</option>
+        <option value="brand">Brand</option>
+        <option value="channel">Channel</option>
+        <option value="owner">Owner</option>
+        <option value="status">Lane</option>
+      </select>
+    </label>
+    <label class="gantt-ctl">Zoom:
+      <select id="ganttZoom" title="Pixels per day">
+        <option value="12">Day</option>
+        <option value="28" selected>Week</option>
+        <option value="60">Month</option>
+        <option value="120">Quarter</option>
+      </select>
+    </label>
+    <label class="gantt-ctl ghost" style="display:inline-flex; align-items:center; gap:4px;">
+      <input type="checkbox" id="ganttDeps" checked /> Dependency arrows
+    </label>
+    <div style="flex:1"></div>
+    <button class="ghost" id="ganttPrint" type="button" title="Print or save as PDF (clean, no app chrome)">🖨 Print / PDF</button>
+    <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV">↓ CSV</button>
+  </div>
+  <div class="gantt-wrap" id="ganttWrap">
+    <div class="gantt-names" id="ganttNames"></div>
+    <div class="gantt-main" id="ganttMain">
+      <div class="gantt-timescale" id="ganttTimescale"></div>
+      <div class="gantt-rows" id="ganttRows"></div>
+      <svg class="gantt-deps" id="ganttDepsSvg" aria-hidden="true"></svg>
     </div>
   </div>
 </div>
@@ -1899,8 +1982,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.31";
+const VERSION = "4.32";
 const CHANGELOG = [
+  "v4.32 — 📊 Gantt view. New view mode next to Planning: horizontal timeline, one row per deliverable, bars colored by your current Color-by choice. (1) Timeline field picker: Due→End (default), Due only, End only, Sprint week, or any custom date field. (2) Group by Brand / Channel / Owner / Lane (or flat). (3) Zoom: Day / Week / Month / Quarter. (4) Dependency arrows: every link marked 'Depends on' or 'Blocks' in v4.31 draws a predecessor → successor arrow (orthogonal, with arrowhead). (5) Print / PDF button: clean one-page export with no app chrome. (6) CSV export of the timeline rows with their deps.",
   "v4.31 — Mobile owner picker + dependency groundwork. (1) Tap the owner pill on any mobile task to swap or clear the owner inline (no round-trip through the full card modal); tapping an empty '＋ owner' pill assigns one. (2) Every linked deliverable chip in the card modal now has a cycle button for the dependency direction: ↔ Related (default, just a cross-reference) · ← Depends on (the linked one must finish first) · → Blocks (this one must finish before the linked one starts). Dep arrays are stored once per edge, on the dependent card. Lays the groundwork for the Gantt view (v4.32) to draw predecessor → successor arrows.",
   "v4.30 — Mobile card modal is now clipped to screen width (overflow-x: hidden) with images and long text/URLs forced to wrap, so horizontal scroll inside the modal is gone.",
   "v4.29 — Mobile view: tapping the unfilled circle next to a task now marks it complete (moves to the Complete-role lane) instead of opening the card modal. Tapping a filled circle reverts to the first lane. The row body still opens the card. Falls back to common lane names (Live / Done / Shipped / Approved) if the workspace hasn't picked a Complete lane yet.",
@@ -5247,6 +5331,7 @@ function render() {
   else if (view === "planning") renderSprintPlanning();
   else if (view === "gallery") renderGalleryView();
   else if (view === "mobile") renderMobile();
+  else if (view === "gantt") renderGantt();
   else renderBoard();
 }
 let listExpanded = new Set();   // task ids whose subtasks are expanded in the List view
@@ -6294,6 +6379,7 @@ function setView(v) {
   document.getElementById("notes").style.display = v === "notes" ? "flex" : "none";
   document.getElementById("planning").style.display = v === "planning" ? "flex" : "none";
   document.getElementById("mobile").style.display = v === "mobile" ? "flex" : "none";
+  document.getElementById("gantt").style.display = v === "gantt" ? "flex" : "none";
   document.getElementById("calSettingsBtn").style.display = "";   // Display config exists for every view (cards on Board/Cal/List, columns on Grid)
   document.body.classList.toggle("mobile-active", v === "mobile");
   // Mobile view hides the desktop chrome. Setting inline display (rather than relying on body.mobile-active CSS)
@@ -6494,6 +6580,226 @@ async function saveQuickAdd() {
   await createCard(d);
   closeQuickAdd();
   toast("Added: " + title);
+}
+
+// ── Gantt view ─────────────────────────────────────────────────────
+// Date-field options: built-ins (due→end, due only, end only, sprint week) plus every custom field of type "date".
+let ganttDateField = localStorage.getItem("planner-gantt-datefield") || "due_end";
+let ganttGroupBy = localStorage.getItem("planner-gantt-group") || "brand";
+let ganttZoom = parseInt(localStorage.getItem("planner-gantt-zoom") || "28", 10);
+let ganttShowDeps = localStorage.getItem("planner-gantt-deps") !== "0";
+function ganttDateFieldOptions() {
+  const opts = [
+    { v: "due_end", label: "Due date → End date" },
+    { v: "due", label: "Due date (single)" },
+    { v: "end", label: "End date (single)" },
+    { v: "sprint", label: "Sprint week" },
+  ];
+  fieldsList.filter(f => f.type === "date").forEach(f => opts.push({ v: "field:" + f.name, label: f.name + " (single)" }));
+  return opts;
+}
+// Returns {start, end} ymd strings for a card under the current date-field choice, or null if the card
+// has no date on that field (it's excluded from the Gantt).
+function ganttRangeFor(c) {
+  const field = ganttDateField;
+  if (field === "due_end") {
+    if (!c.due && !c.end) return null;
+    const s = c.due || c.end, e = c.end || c.due;
+    return s <= e ? { start: s, end: e } : { start: e, end: s };
+  }
+  if (field === "due") return c.due ? { start: c.due, end: c.due } : null;
+  if (field === "end") return c.end ? { start: c.end, end: c.end } : null;
+  if (field === "sprint") {
+    const spr = cardSprints(c);
+    if (!spr.length) return null;
+    const week = spr[0];
+    const start = ymdUTC(isoWeekStart(week));
+    const endD = new Date(start + "T00:00:00"); endD.setUTCDate(endD.getUTCDate() + 6);
+    return { start, end: ymd(endD) };
+  }
+  if (field.indexOf("field:") === 0) {
+    const n = field.slice(6); const v = c.fields && c.fields[n];
+    return v ? { start: v, end: v } : null;
+  }
+  return null;
+}
+function ganttGroupKey(c) {
+  if (ganttGroupBy === "brand") return c.brand || "(no brand)";
+  if (ganttGroupBy === "channel") return splitChannels(c.channel)[0] || "(no channel)";
+  if (ganttGroupBy === "owner") return splitOwners(c.owner)[0] || "(unassigned)";
+  if (ganttGroupBy === "status") return c.status || "(no lane)";
+  return "";
+}
+function ganttGroupDot(name) {
+  if (ganttGroupBy === "brand") return brandColor(name) || "#8aa";
+  if (ganttGroupBy === "channel") return channelColorOf(name) || "#8aa";
+  if (ganttGroupBy === "status") return statusColor(name) || "#8aa";
+  return "#8aa";
+}
+function ganttBarColor(c) {
+  // Match the user's chosen colorBy so the Gantt bars read the same as the board.
+  if (colorBy === "brand") return brandColor(c.brand) || "#6d5dfc";
+  if (colorBy === "channel") return channelColorOf(splitChannels(c.channel)[0]) || "#6d5dfc";
+  if (colorBy === "status") return statusColor(c.status) || "#6d5dfc";
+  if (colorBy === "owner") return "#6d5dfc";
+  return brandColor(c.brand) || "#6d5dfc";
+}
+function daysBetween(aYmd, bYmd) {
+  const a = new Date(aYmd + "T00:00:00"), b = new Date(bYmd + "T00:00:00");
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
+}
+function renderGantt() {
+  // Populate toolbar selects (only on first entry — options change if fieldsList changes).
+  const sel = document.getElementById("ganttDateField");
+  if (sel && !sel.dataset.built) {
+    sel.innerHTML = "";
+    ganttDateFieldOptions().forEach(o => { const opt = document.createElement("option"); opt.value = o.v; opt.textContent = o.label; sel.appendChild(opt); });
+    sel.dataset.built = "1";
+  }
+  if (sel) sel.value = ganttDateField;
+  const gsel = document.getElementById("ganttGroupBy"); if (gsel) gsel.value = ganttGroupBy;
+  const zsel = document.getElementById("ganttZoom"); if (zsel) zsel.value = String(ganttZoom);
+  const dChk = document.getElementById("ganttDeps"); if (dChk) dChk.checked = ganttShowDeps;
+
+  const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
+  const names = document.getElementById("ganttNames");
+  const rows = document.getElementById("ganttRows");
+  const scale = document.getElementById("ganttTimescale");
+  const svg = document.getElementById("ganttDepsSvg");
+  names.innerHTML = ""; rows.innerHTML = ""; scale.innerHTML = ""; svg.innerHTML = "";
+  if (!items.length) {
+    const e = document.createElement("div"); e.className = "empty"; e.style.padding = "40px 20px"; e.style.textAlign = "center"; e.style.color = "var(--muted)";
+    e.textContent = "No deliverables have a date on the selected timeline field. Pick a different field, or set due/end dates on your cards.";
+    rows.appendChild(e); return;
+  }
+  // Compute timeline window — pad 3 days on either side.
+  let minD = items[0].r.start, maxD = items[0].r.end;
+  items.forEach(x => { if (x.r.start < minD) minD = x.r.start; if (x.r.end > maxD) maxD = x.r.end; });
+  const pad = (iso, days) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + days); return ymd(d); };
+  minD = pad(minD, -3); maxD = pad(maxD, 3);
+  // Snap to Sunday / Saturday so weeks align with the week-tick grid.
+  const snapStart = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() - d.getDay()); return ymd(d); };
+  const snapEnd = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + (6 - d.getDay())); return ymd(d); };
+  minD = snapStart(minD); maxD = snapEnd(maxD);
+  const totalDays = daysBetween(minD, maxD) + 1;
+  const px = ganttZoom / 7;   // ganttZoom is pixels per WEEK (chosen Day/Week/Month/Quarter zoom levels map to weekly resolution)
+  const totalW = Math.max(400, Math.round(totalDays * px));
+  // Timescale — month labels with weekly tick markers underneath.
+  const startD = new Date(minD + "T00:00:00");
+  let cursor = new Date(startD);
+  while (cursor < new Date(maxD + "T00:00:00")) {
+    const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    const segStart = cursor > monthStart ? cursor : monthStart;
+    const segEnd = nextMonth <= new Date(maxD + "T00:00:00") ? nextMonth : new Date(new Date(maxD + "T00:00:00").getTime() + 86400000);
+    const segDays = Math.round((segEnd - segStart) / 86400000);
+    const m = document.createElement("div"); m.className = "gt-month";
+    m.style.width = Math.round(segDays * px) + "px";
+    m.innerHTML = '<div class="gt-m-label">' + MONTHS[cursor.getMonth()].slice(0, 3) + " " + cursor.getFullYear() + "</div>";
+    const wks = document.createElement("div"); wks.className = "gt-weeks";
+    const weekCount = Math.max(1, Math.round(segDays / 7));
+    for (let i = 0; i < weekCount; i++) { const w = document.createElement("span"); w.textContent = "W" + (i + 1); wks.appendChild(w); }
+    m.appendChild(wks);
+    scale.appendChild(m);
+    cursor = nextMonth;
+  }
+  // Group cards
+  const groups = new Map();
+  items.forEach(x => { const k = ganttGroupKey(x.c); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  // Deterministic order: brand/channel/status follow their lists; owner follows peopleList; flat = all one group.
+  let keyOrder = [...groups.keys()];
+  if (ganttGroupBy === "brand") { const order = brandsList.map(b => b.name); keyOrder.sort((a, b) => (order.indexOf(a) + 999) - (order.indexOf(b) + 999)); }
+  else if (ganttGroupBy === "status") { const order = statusList.map(s => s.name); keyOrder.sort((a, b) => (order.indexOf(a) + 999) - (order.indexOf(b) + 999)); }
+  else if (ganttGroupBy === "channel") { const order = channelsList.map(c => c.name); keyOrder.sort((a, b) => (order.indexOf(a) + 999) - (order.indexOf(b) + 999)); }
+  // rowTop tracks absolute Y of each row for dep arrow math.
+  const rowTopById = {};
+  const rowRects = {};
+  let yCursor = 0;
+  const groupH = 28, rowH = 32;
+  keyOrder.forEach(k => {
+    // Sort within group by start date
+    groups.get(k).sort((a, b) => a.r.start.localeCompare(b.r.start));
+    const gh = document.createElement("div"); gh.className = "gn-group";
+    const dot = document.createElement("span"); dot.className = "gn-dot"; dot.style.background = ganttGroupDot(k); gh.appendChild(dot);
+    const lab = document.createElement("span"); lab.textContent = (ganttGroupBy ? k : "All deliverables") + " · " + groups.get(k).length; gh.appendChild(lab);
+    names.appendChild(gh);
+    const gBar = document.createElement("div"); gBar.className = "gr-group"; gBar.style.width = totalW + "px"; rows.appendChild(gBar);
+    yCursor += groupH;
+    groups.get(k).forEach(x => {
+      const name = document.createElement("div"); name.className = "gn-row"; name.style.height = rowH + "px";
+      name.innerHTML = '<span class="gn-title">' + esc(x.c.title || "(untitled)") + '</span>' + (x.c.owner ? '<span class="gn-sub">' + esc(x.c.owner) + '</span>' : "");
+      name.onclick = () => openModal(x.c);
+      names.appendChild(name);
+      const row = document.createElement("div"); row.className = "gr-row"; row.style.width = totalW + "px";
+      // Weekly grid lines
+      const w0 = new Date(minD + "T00:00:00");
+      for (let d = 0; d < totalDays; d += 7) { const line = document.createElement("div"); line.className = "gr-week-line"; line.style.left = Math.round(d * px) + "px"; row.appendChild(line); }
+      // Today marker
+      const today = ymd(new Date());
+      if (today >= minD && today <= maxD) { const t = document.createElement("div"); t.className = "gr-today"; t.style.left = Math.round(daysBetween(minD, today) * px) + "px"; row.appendChild(t); }
+      // Bar
+      const bar = document.createElement("div"); bar.className = "gr-bar";
+      const startOff = daysBetween(minD, x.r.start);
+      const span = daysBetween(x.r.start, x.r.end) + 1;
+      bar.style.left = Math.round(startOff * px) + "px";
+      bar.style.width = Math.max(6, Math.round(span * px)) + "px";
+      bar.style.background = ganttBarColor(x.c);
+      if (completeLane && x.c.status === completeLane) bar.classList.add("done");
+      bar.textContent = x.c.title || "(untitled)";
+      bar.title = (x.c.title || "") + " · " + x.r.start + " → " + x.r.end + " · " + (x.c.status || "");
+      bar.onclick = () => openModal(x.c);
+      row.appendChild(bar);
+      rows.appendChild(row);
+      rowTopById[x.c.id] = yCursor;
+      rowRects[x.c.id] = { top: yCursor, startPx: Math.round(startOff * px), endPx: Math.round((startOff + span) * px) };
+      yCursor += rowH;
+    });
+  });
+  // Dependency arrows — predecessor end → successor start. Only draw for pairs where BOTH cards are visible
+  // (rowRects contains both). Finish-to-start: line from predecessor's right edge to successor's left edge.
+  if (ganttShowDeps) {
+    svg.setAttribute("width", totalW);
+    svg.setAttribute("height", yCursor);
+    svg.style.width = totalW + "px"; svg.style.height = yCursor + "px";
+    items.forEach(x => {
+      const deps = cardDeps(x.c);
+      deps.forEach(pid => {
+        const pr = rowRects[pid], sr = rowRects[x.c.id]; if (!pr || !sr) return;
+        const x1 = pr.endPx, y1 = pr.top + rowH / 2;
+        const x2 = sr.startPx, y2 = sr.top + rowH / 2;
+        // Orthogonal path: right from predecessor end, down/up to successor row, right to successor start.
+        const midX = Math.max(x1 + 6, x2 - 12);
+        const d = "M " + x1 + " " + y1 + " L " + midX + " " + y1 + " L " + midX + " " + y2 + " L " + (x2 - 4) + " " + y2;
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", d); p.setAttribute("class", "dep-line"); svg.appendChild(p);
+        // Arrowhead
+        const a = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        a.setAttribute("points", (x2 - 6) + "," + (y2 - 3) + " " + x2 + "," + y2 + " " + (x2 - 6) + "," + (y2 + 3));
+        a.setAttribute("class", "dep-arrow"); svg.appendChild(a);
+      });
+    });
+  }
+}
+function printGantt() {
+  // Add a body class the print stylesheet keys off so Gantt alone renders, expanded, with no app chrome.
+  document.body.classList.add("print-gantt");
+  const header = document.getElementById("printHeader");
+  if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
+  const onAfter = () => { document.body.classList.remove("print-gantt"); window.removeEventListener("afterprint", onAfter); };
+  window.addEventListener("afterprint", onAfter);
+  window.print();
+}
+function exportGanttCsv() {
+  const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
+  const rows = [["Title", "Brand", "Channel", "Owner", "Lane", "Start", "End", "Depends on"]];
+  items.forEach(x => {
+    const depTitles = cardDeps(x.c).map(id => { const o = cards.find(c => c.id === id); return o ? o.title : "(deleted)"; }).join("; ");
+    rows.push([x.c.title || "", x.c.brand || "", x.c.channel || "", x.c.owner || "", x.c.status || "", x.r.start, x.r.end, depTitles]);
+  });
+  const csv = rows.map(r => r.map(v => { const s = String(v || ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "gantt-" + ymd(new Date()) + ".csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function buildColorBy() {
@@ -10198,7 +10504,7 @@ function renderChangelog() {
   CHANGELOG.forEach((line, i) => { const d = document.createElement("div"); d.className = "cl" + (i === 0 ? " new" : ""); d.textContent = line; box.appendChild(d); });
 }
 // ── URL state (bookmarkable filtered views) ─────────────────────────
-const VIEW_KEYS = ["board", "calendar", "grid", "list", "gallery", "notes", "planning", "mobile"];
+const VIEW_KEYS = ["board", "calendar", "grid", "list", "gallery", "notes", "planning", "mobile", "gantt"];
 function currentParams() {
   const p = new URLSearchParams();
   // Workspace rides at the front. Always written so a refresh respects the current workspace instead of
@@ -10750,6 +11056,13 @@ async function init() {
   document.querySelectorAll("#dispStyle button").forEach(b => b.onclick = () => { curDisp().badge = b.dataset.s === "badge"; saveDisplay(); renderDispSettings(); render(); });
   document.getElementById("filterBtn").onclick = openFilter;
   document.getElementById("sprintPlanBtn").onclick = () => setView("planning");
+  // Gantt toolbar handlers
+  const gDF = document.getElementById("ganttDateField"); if (gDF) gDF.onchange = () => { ganttDateField = gDF.value; localStorage.setItem("planner-gantt-datefield", ganttDateField); renderGantt(); };
+  const gGB = document.getElementById("ganttGroupBy"); if (gGB) gGB.onchange = () => { ganttGroupBy = gGB.value; localStorage.setItem("planner-gantt-group", ganttGroupBy); renderGantt(); };
+  const gZ = document.getElementById("ganttZoom"); if (gZ) gZ.onchange = () => { ganttZoom = parseInt(gZ.value, 10); localStorage.setItem("planner-gantt-zoom", String(ganttZoom)); renderGantt(); };
+  const gDP = document.getElementById("ganttDeps"); if (gDP) gDP.onchange = () => { ganttShowDeps = gDP.checked; localStorage.setItem("planner-gantt-deps", ganttShowDeps ? "1" : "0"); renderGantt(); };
+  const gPr = document.getElementById("ganttPrint"); if (gPr) gPr.onclick = printGantt;
+  const gCs = document.getElementById("ganttCsv"); if (gCs) gCs.onclick = exportGanttCsv;
   // Mobile toggle button in header — remembers user choice so it sticks across sessions.
   const mobBtn = document.getElementById("mobileToggleBtn");
   if (mobBtn) mobBtn.onclick = () => {
