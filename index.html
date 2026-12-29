@@ -1380,7 +1380,7 @@
      Live CSS (not @media print) because html2canvas reads the live DOM, not print styles. The main trick is
      killing the flex:1 1 0 on gantt-wrap — otherwise with height:auto on #gantt it collapses to zero and the
      PDF comes out blank. Toolbar is hidden since we want just the chart. */
-  body.pdf-mode #gantt { height: auto !important; min-height: 0 !important; display: block !important; padding: 0 !important; --gts: 1 !important; }
+  body.pdf-mode #gantt { height: auto !important; min-height: 0 !important; display: block !important; padding: 0 !important; }
   body.pdf-mode #gantt .gantt-toolbar { display: none !important; }
   body.pdf-mode .gantt-wrap { flex: none !important; overflow: visible !important; width: max-content !important; height: auto !important; display: flex !important; }
   body.pdf-mode .gantt-names { flex: none !important; width: 240px !important; overflow: visible !important; height: auto !important; }
@@ -1418,9 +1418,7 @@
     /* Gantt print: let the whole chart lay out (no inner scroll), scale to fit by leaving width:auto, print the
        bars + dependency arrows so the output is a real timeline you can hand to someone. */
     body.print-gantt > *:not(#gantt):not(#printHeader) { display:none !important; }
-    /* Screen text scale is reset for print so the printed Gantt always uses the baseline font sizes,
-       regardless of the on-screen size the user has picked. */
-    #gantt { padding: 0 !important; --gts: 1 !important; }
+    #gantt { padding: 0 !important; }
     .gantt-toolbar { display: none !important; }
     .gantt-wrap { overflow: visible !important; }
     .gantt-names, .gantt-main { overflow: visible !important; }
@@ -2052,9 +2050,10 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.49";
+const VERSION = "4.50";
 const CHANGELOG = [
-  "v4.49 — Gantt text size (on-screen only). New 'Text size' picker in Display → Gantt — Small / Normal / Large / X-Large / XX-Large. Scales the font sizes in the Gantt name column, timeline headers, and bar labels via a CSS variable (--gts) so the chart is readable without a magnifier. Print and PDF export both force --gts back to 1, so the output looks the same regardless of on-screen choice.",
+  "v4.50 — Gantt text size now carries into print + PDF. v4.49 forced --gts back to 1 in the print/PDF styles, which read as 'the setting does nothing to output.' Removed those overrides so the picked size is honored everywhere, and row height now scales with the setting so bigger labels have vertical room (bar + arrow positions stay anchored to the row top, so dep arrows still land on bar centers). Print's fit-to-page zoom is width-based, so taller rows just take more vertical space on the page; the font grows relative to the bars — which is what makes print more readable.",
+  "v4.49 — Gantt text size picker (Small / Normal / Large / X-Large / XX-Large) in Display → Gantt. Scales font sizes in the name column, timeline headers, and bar labels via a CSS variable (--gts).",
   "v4.48 — Gantt PDF fix. v4.47's output came out mostly blank — only the toolbar made it in. The gantt-wrap has `flex: 1 1 0` so when I set the parent #gantt to `height: auto` the wrap collapsed to zero height, html2canvas captured nothing below the toolbar. Fix: pdf-mode now sets `flex: none` on wrap/names/main, hides the toolbar, and captures #ganttWrap directly. Also added a double requestAnimationFrame so layout settles before we measure scrollWidth/scrollHeight. PDF now contains the full chart as expected.",
   "v4.47 — Gantt ↓ PDF button now downloads the PDF directly instead of opening the print dialog. The browser's only built-in route to a PDF is window.print(), which always shows the print dialog — so this uses html2pdf.js (html2canvas + jsPDF) lazy-loaded from CDN on first click. The chart expands to its full natural width behind the scenes, gets rasterized at 1.5× resolution, wrapped in a PDF sized to the exact footprint, and downloaded as gantt-<ws>-<date>.pdf. 🖨 Print is unchanged.",
   "v4.46 — Gantt output overhaul. Dropped the 'Print size' spread picker (v4.44/v4.45) — the slice approach made the output worse. Now two cleanly-separated actions: 🖨 Print = scaled to fit one landscape page (same as before, no picker); ↓ PDF = brand-new, saves the full chart as a single-page PDF at NATURAL size (no scaling, no pagination, nothing clipped). The PDF button injects a dynamic @page rule sized to the chart's pixel footprint, so Chrome's 'Save as PDF' destination outputs one large page containing the whole timeline — ideal for sharing, zooming, or viewing on screen.",
@@ -6874,7 +6873,11 @@ function renderGantt() {
   const rowTopById = {};
   const rowRects = {};
   let yCursor = 0;
-  const groupH = 28, rowH = 36;
+  // Row height grows with the text scale so taller labels have vertical room (bar + label still live at their
+  // fixed top offsets; the extra height falls below). Scaled rowH carries into the dep arrow math via rowTop
+  // and into the row's inline style; print and PDF capture the DOM as-is, so they see the scaled rows too.
+  const groupH = 28;
+  const rowH = Math.round(36 * ganttTextScale);
   keyOrder.forEach(k => {
     // Sort within group by start date
     groups.get(k).sort((a, b) => a.r.start.localeCompare(b.r.start));
@@ -7762,7 +7765,7 @@ function renderDispGantt() {
   const tsSel = document.getElementById("dispGanttTextScale");
   if (tsSel && !tsSel.dataset.built) {
     tsSel.dataset.built = "1";
-    tsSel.onchange = () => { ganttTextScale = parseFloat(tsSel.value) || 1; localStorage.setItem("planner-gantt-textscale", String(ganttTextScale)); const g = document.getElementById("gantt"); if (g) g.style.setProperty("--gts", String(ganttTextScale)); };
+    tsSel.onchange = () => { ganttTextScale = parseFloat(tsSel.value) || 1; localStorage.setItem("planner-gantt-textscale", String(ganttTextScale)); renderGantt(); };
   }
   if (tsSel) tsSel.value = String(ganttTextScale);
   const dChk = document.getElementById("dispGanttDeps");
