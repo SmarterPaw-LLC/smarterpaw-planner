@@ -1338,10 +1338,10 @@
   .gantt-toolbar .gantt-ctl select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 5px 8px; border-radius: 6px; font-size: 12px; text-transform: none; font-weight: 400; letter-spacing: 0; }
   .gantt-wrap { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
   .gantt-names { flex: 0 0 240px; border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; background: var(--panel); }
-  .gantt-names .gn-group { padding: 10px 12px 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
+  .gantt-names .gn-group { height: 28px; box-sizing: border-box; padding: 0 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
   .gantt-names .gn-group .gn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .gantt-names .gn-group:first-child { border-top: none; }
-  .gantt-names .gn-row { padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--text); overflow: hidden; }
+  .gantt-names .gn-row { box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--text); overflow: hidden; }
   .gantt-names .gn-row:hover { background: var(--panel-2); }
   .gantt-names .gn-row .gn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gantt-names .gn-row .gn-sub { color: var(--muted); font-size: 11px; white-space: nowrap; }
@@ -1354,13 +1354,18 @@
   .gantt-timescale .gt-month .gt-weeks span:first-child { border-left: none; }
   .gantt-rows { position: relative; }
   .gantt-rows .gr-group { height: 28px; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); }
-  .gantt-rows .gr-row { position: relative; height: 32px; border-bottom: 1px solid var(--line); }
+  .gantt-rows .gr-row { position: relative; height: 36px; border-bottom: 1px solid var(--line); }
   .gantt-rows .gr-row .gr-week-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .4; pointer-events: none; }
   .gantt-rows .gr-row .gr-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); opacity: .6; pointer-events: none; z-index: 2; }
-  .gantt-rows .gr-row .gr-bar { position: absolute; top: 4px; bottom: 4px; min-width: 6px; background: var(--accent); border-radius: 4px; color: #fff; font-size: 11px; padding: 0 8px; display: flex; align-items: center; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  /* Bars are a thin pill; the title sits BELOW as a separate label so short bars don't swallow the text.
+     The label is nowrap + overflow visible — it can extend past the bar's right edge into empty timeline
+     space without pushing the row's width or breaking the timeline grid. */
+  .gantt-rows .gr-row .gr-bar { position: absolute; top: 6px; height: 10px; min-width: 6px; background: var(--accent); border-radius: 3px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
   .gantt-rows .gr-row .gr-bar:hover { filter: brightness(1.15); }
-  .gantt-rows .gr-row .gr-bar.done { opacity: .55; text-decoration: line-through; }
-  .gantt-rows .gr-row .gr-bar .gr-bar-meta { opacity: .8; margin-left: 8px; font-size: 10px; }
+  .gantt-rows .gr-row .gr-bar.done { opacity: .55; }
+  .gantt-rows .gr-row .gr-label { position: absolute; top: 18px; font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: visible; pointer-events: auto; cursor: pointer; padding-right: 10px; max-width: none; }
+  .gantt-rows .gr-row .gr-label.done { text-decoration: line-through; color: var(--muted); }
+  .gantt-rows .gr-row .gr-label:hover { color: var(--accent); }
   .gantt-deps { position: absolute; top: 44px; left: 0; pointer-events: none; z-index: 1; }
   .gantt-deps .dep-line { stroke: var(--accent); stroke-width: 1.5; fill: none; opacity: .8; }
   .gantt-deps .dep-arrow { fill: var(--accent); opacity: .8; }
@@ -1420,7 +1425,7 @@
   <div class="status-dot" id="syncStatus"><span class="d"></span><span class="t">…</span></div>
   <button id="userBtn" class="user-btn" title="Filter to your work (click to change)">You: <b id="userBtnName">All</b> ▾</button>
   <button id="alertsBtn" class="user-btn" title="Toggle filter to red-alert cards only. The number is how many are currently flagged.">🚨 <span id="alertsBtnCount">0 alerts</span></button>
-  <div class="seg" id="viewToggle"><button data-v="board" class="active">Board</button><button data-v="calendar">Calendar</button><button data-v="grid">Grid</button><button data-v="list">List</button><button data-v="gallery">Gallery</button><button data-v="notes">Notes</button><button data-v="gantt">📊 Gantt</button><button data-v="planning">📋 Planning</button></div>
+  <div class="seg" id="viewToggle"><button data-v="board" class="active">Board</button><button data-v="calendar">Calendar</button><button data-v="grid">Grid</button><button data-v="list">List</button><button data-v="gallery">Gallery</button><button data-v="notes">Notes</button><button data-v="gantt">Gantt</button><button data-v="planning">📋 Planning</button></div>
   <button id="mobileToggleBtn" class="user-btn" title="Toggle mobile view">📱 Mobile</button>
   <button class="primary orange" id="addBtn">+ Deliverable</button>
   <div class="header-spacer"></div>
@@ -1982,8 +1987,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.32";
+const VERSION = "4.33";
 const CHANGELOG = [
+  "v4.33 — Gantt polish: (1) Row heights now line up between the name column and the timeline — the group-header row is a fixed 28px on both sides instead of letting the name column grow with padding, so bars no longer drift out of alignment past the first group. (2) Bars are now thin 10px pills with the deliverable title as a small label BELOW the bar. The label is nowrap + overflow visible, so a two-day bar with a long title no longer eats the row, and the title just extends into empty timeline space to its right. (3) Dropped the 📊 icon from the Gantt view toggle.",
   "v4.32 — 📊 Gantt view. New view mode next to Planning: horizontal timeline, one row per deliverable, bars colored by your current Color-by choice. (1) Timeline field picker: Due→End (default), Due only, End only, Sprint week, or any custom date field. (2) Group by Brand / Channel / Owner / Lane (or flat). (3) Zoom: Day / Week / Month / Quarter. (4) Dependency arrows: every link marked 'Depends on' or 'Blocks' in v4.31 draws a predecessor → successor arrow (orthogonal, with arrowhead). (5) Print / PDF button: clean one-page export with no app chrome. (6) CSV export of the timeline rows with their deps.",
   "v4.31 — Mobile owner picker + dependency groundwork. (1) Tap the owner pill on any mobile task to swap or clear the owner inline (no round-trip through the full card modal); tapping an empty '＋ owner' pill assigns one. (2) Every linked deliverable chip in the card modal now has a cycle button for the dependency direction: ↔ Related (default, just a cross-reference) · ← Depends on (the linked one must finish first) · → Blocks (this one must finish before the linked one starts). Dep arrays are stored once per edge, on the dependent card. Lays the groundwork for the Gantt view (v4.32) to draw predecessor → successor arrows.",
   "v4.30 — Mobile card modal is now clipped to screen width (overflow-x: hidden) with images and long text/URLs forced to wrap, so horizontal scroll inside the modal is gone.",
@@ -6715,7 +6721,7 @@ function renderGantt() {
   const rowTopById = {};
   const rowRects = {};
   let yCursor = 0;
-  const groupH = 28, rowH = 32;
+  const groupH = 28, rowH = 36;
   keyOrder.forEach(k => {
     // Sort within group by start date
     groups.get(k).sort((a, b) => a.r.start.localeCompare(b.r.start));
@@ -6737,18 +6743,28 @@ function renderGantt() {
       // Today marker
       const today = ymd(new Date());
       if (today >= minD && today <= maxD) { const t = document.createElement("div"); t.className = "gr-today"; t.style.left = Math.round(daysBetween(minD, today) * px) + "px"; row.appendChild(t); }
-      // Bar
+      // Bar — thin pill, no text inside (text goes in the label below so short bars don't swallow it).
       const bar = document.createElement("div"); bar.className = "gr-bar";
       const startOff = daysBetween(minD, x.r.start);
       const span = daysBetween(x.r.start, x.r.end) + 1;
-      bar.style.left = Math.round(startOff * px) + "px";
-      bar.style.width = Math.max(6, Math.round(span * px)) + "px";
+      const leftPx = Math.round(startOff * px);
+      const widthPx = Math.max(6, Math.round(span * px));
+      bar.style.left = leftPx + "px";
+      bar.style.width = widthPx + "px";
       bar.style.background = ganttBarColor(x.c);
-      if (completeLane && x.c.status === completeLane) bar.classList.add("done");
-      bar.textContent = x.c.title || "(untitled)";
+      const isDone = completeLane && x.c.status === completeLane;
+      if (isDone) bar.classList.add("done");
       bar.title = (x.c.title || "") + " · " + x.r.start + " → " + x.r.end + " · " + (x.c.status || "");
       bar.onclick = () => openModal(x.c);
       row.appendChild(bar);
+      // Title label below the bar — overflows past the bar width into empty timeline space without breaking
+      // the grid (parent row is position: relative; this is positioned absolute with no right constraint).
+      const label = document.createElement("div"); label.className = "gr-label" + (isDone ? " done" : "");
+      label.style.left = leftPx + "px";
+      label.textContent = x.c.title || "(untitled)";
+      label.title = bar.title;
+      label.onclick = () => openModal(x.c);
+      row.appendChild(label);
       rows.appendChild(row);
       rowTopById[x.c.id] = yCursor;
       rowRects[x.c.id] = { top: yCursor, startPx: Math.round(startOff * px), endPx: Math.round((startOff + span) * px) };
