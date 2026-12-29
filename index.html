@@ -1368,6 +1368,11 @@
   .gantt-rows .gr-row .gr-label { position: absolute; top: 18px; font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: visible; pointer-events: auto; cursor: pointer; padding-right: 10px; max-width: none; }
   .gantt-rows .gr-row .gr-label.done { text-decoration: line-through; color: var(--muted); }
   .gantt-rows .gr-row .gr-label:hover { color: var(--accent); }
+  /* Conflict badge: shown on a successor's bar when its start is before the predecessor's end. Click to shift. */
+  .gantt-rows .gr-row .gr-warn { position: absolute; top: 3px; height: 16px; min-width: 16px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.35); z-index: 2; white-space: nowrap; }
+  .gantt-rows .gr-row .gr-warn:hover { filter: brightness(1.1); }
+  .gantt-deps .dep-line.violated { stroke: var(--danger); stroke-dasharray: 4 3; }
+  .gantt-deps .dep-arrow.violated { fill: var(--danger); }
   .gantt-deps { position: absolute; top: 44px; left: 0; pointer-events: none; z-index: 1; }
   .gantt-deps .dep-line { stroke: var(--accent); stroke-width: 1.5; fill: none; opacity: .8; }
   .gantt-deps .dep-arrow { fill: var(--accent); opacity: .8; }
@@ -2015,8 +2020,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.37";
+const VERSION = "4.38";
 const CHANGELOG = [
+  "v4.38 — Gantt dependency conflicts are now flagged. When a successor's start is on or before its predecessor's end (violates finish-to-start), the arrow draws in red dashed style and a '⚠ Fix' badge appears on the successor's bar. Clicking the badge confirms a shift to the day after the latest violating predecessor's end — original duration preserved when both Due and End are set. Works for Due→End, Due only, End only, Sprint week, and custom date-field timelines.",
   "v4.37 — Gantt name column and timeline are now Y-aligned. The timeline has a 44px sticky timescale at the top, so content there starts at y=44; the names column had no equivalent header, so its first row sat at y=0 and every row was 44px higher than its bar. Added a matching sticky spacer on the names column.",
   "v4.36 — Gantt navigation: (1) Vertical scroll is now synced between the name column and the timeline — scrolling either moves both, so names and bars stay side-by-side. (2) Clicking a name in the left column now smooth-scrolls the timeline horizontally to that card's bar (useful when the bar is far off-screen). Clicking the bar itself still opens the card modal; double-click on a name opens it too.",
   "v4.35 — Gantt dependency arrows now land on the bar's center instead of the row's center. Bars sit near the top of each row (top:6, height:10 = center at y:11), while the title label sits below them at y:18, so the old rowH/2 math was dropping the arrowhead right onto the label text.",
@@ -6753,6 +6759,22 @@ function renderGantt() {
     scale.appendChild(m);
     cursor = nextMonth;
   }
+  // Pre-compute dependency violations — a successor is in conflict when its start is on or before a
+  // predecessor's end (finish-to-start says the successor must start AFTER the predecessor finishes). We
+  // record the latest violating predecessor's end per successor so the one-click "shift" action can move
+  // the successor to the correct new start without the user having to figure out which predecessor is latest.
+  const rangeIndex = {}; items.forEach(x => { rangeIndex[x.c.id] = x.r; });
+  const violationsBySucc = {};   // id → { predIds: [string], latestEnd: ymd }
+  items.forEach(x => {
+    cardDeps(x.c).forEach(pid => {
+      const pr = rangeIndex[pid]; if (!pr) return;
+      if (x.r.start <= pr.end) {
+        const v = violationsBySucc[x.c.id] || (violationsBySucc[x.c.id] = { predIds: [], latestEnd: "" });
+        v.predIds.push(pid);
+        if (pr.end > v.latestEnd) v.latestEnd = pr.end;
+      }
+    });
+  });
   // Group cards
   const groups = new Map();
   items.forEach(x => { const k = ganttGroupKey(x.c); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
@@ -6816,6 +6838,18 @@ function renderGantt() {
       label.title = bar.title;
       label.onclick = () => openModal(x.c);
       row.appendChild(label);
+      // Conflict badge — shown when this card's start violates a predecessor dependency. Click opens a small
+      // prompt to shift the start past the latest violating predecessor's end.
+      const v = violationsBySucc[x.c.id];
+      if (v) {
+        const warn = document.createElement("div"); warn.className = "gr-warn";
+        warn.textContent = "⚠ Fix";
+        const predTitles = v.predIds.map(pid => { const p = cards.find(c => c.id === pid); return p ? p.title : "(deleted)"; }).join(", ");
+        warn.title = "Dependency conflict — starts on or before predecessor end. Predecessor(s): " + predTitles + "\nClick to shift this card's start to " + pad(v.latestEnd, 1) + " (preserves duration).";
+        warn.style.left = Math.max(0, leftPx + widthPx - 44) + "px";
+        warn.onclick = (e) => { e.stopPropagation(); ganttShiftSuccessor(x.c, v.latestEnd); };
+        row.appendChild(warn);
+      }
       rows.appendChild(row);
       rowTopById[x.c.id] = yCursor;
       rowRects[x.c.id] = { top: yCursor, startPx: Math.round(startOff * px), endPx: Math.round((startOff + span) * px) };
@@ -6833,23 +6867,50 @@ function renderGantt() {
     const BAR_CENTER_Y = 11;
     items.forEach(x => {
       const deps = cardDeps(x.c);
+      const vSet = new Set(((violationsBySucc[x.c.id] || {}).predIds) || []);
       deps.forEach(pid => {
         const pr = rowRects[pid], sr = rowRects[x.c.id]; if (!pr || !sr) return;
+        const violated = vSet.has(pid);
         const x1 = pr.endPx, y1 = pr.top + BAR_CENTER_Y;
         const x2 = sr.startPx, y2 = sr.top + BAR_CENTER_Y;
         // Orthogonal path: right from predecessor end, down/up to successor row, right to successor start.
         const midX = Math.max(x1 + 6, x2 - 12);
         const d = "M " + x1 + " " + y1 + " L " + midX + " " + y1 + " L " + midX + " " + y2 + " L " + (x2 - 4) + " " + y2;
         const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        p.setAttribute("d", d); p.setAttribute("class", "dep-line"); svg.appendChild(p);
+        p.setAttribute("d", d); p.setAttribute("class", "dep-line" + (violated ? " violated" : "")); svg.appendChild(p);
         // Arrowhead
         const a = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
         a.setAttribute("points", (x2 - 6) + "," + (y2 - 3) + " " + x2 + "," + y2 + " " + (x2 - 6) + "," + (y2 + 3));
-        a.setAttribute("class", "dep-arrow"); svg.appendChild(a);
+        a.setAttribute("class", "dep-arrow" + (violated ? " violated" : "")); svg.appendChild(a);
       });
     });
   }
 }
+// Shift a successor card so its start is the day AFTER predEnd, preserving the original span when both due
+// and end are set. The patch depends on which timeline field drives the bar (so the shift actually moves the
+// bar — a shift on due makes no visible change if the timeline runs on a sprint picker). Sprint/custom-field
+// timelines are supported too. updateCard persists; no explicit refetch needed.
+function ganttShiftSuccessor(card, predEnd) {
+  const newStart = (() => { const d = new Date(predEnd + "T00:00:00"); d.setDate(d.getDate() + 1); return ymd(d); })();
+  if (!confirm("Shift \"" + (card.title || "") + "\" to start on " + newStart + "?\n\nThe original duration is preserved when both Due and End are set.")) return;
+  const d = { title: card.title, brand: card.brand, channel: card.channel, owner: card.owner || "",
+    due: card.due || "", end: card.end || "", status: card.status, notes: card.notes || "",
+    fields: Object.assign({}, card.fields || {}) };
+  const field = ganttDateField;
+  if (field === "due_end") {
+    // Shift both due and end by the same delta so span is preserved.
+    const oldStart = card.due || card.end; if (!oldStart) { toast("Card has no due date to shift."); return; }
+    const delta = daysBetween(oldStart, newStart);
+    const shift = (iso) => { if (!iso) return ""; const dd = new Date(iso + "T00:00:00"); dd.setDate(dd.getDate() + delta); return ymd(dd); };
+    d.due = shift(card.due); d.end = shift(card.end);
+  } else if (field === "due") { d.due = newStart; }
+  else if (field === "end") { d.end = newStart; }
+  else if (field === "sprint") { d.fields[SPRINT_KEY] = isoWeek(newStart); }
+  else if (field.indexOf("field:") === 0) { const n = field.slice(6); d.fields[n] = newStart; }
+  updateCard(card.id, d);
+  toast("Shifted to " + newStart + ".");
+}
+
 function printGantt() {
   // Add a body class the print stylesheet keys off so Gantt alone renders, expanded, with no app chrome.
   document.body.classList.add("print-gantt");
