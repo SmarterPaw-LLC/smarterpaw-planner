@@ -1332,9 +1332,7 @@
   #mobileQuickAdd .mqa-save { background: var(--accent); color: #fff; }
 
   /* ── Gantt view ─────────────────────────────────────────────── */
-  /* --gts = Gantt Text Scale, screen only. Multiplies font sizes in the Gantt so the user can bump them for
-     readability without affecting bar positions. Print forces it back to 1 (see @media print). */
-  #gantt { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; --gts: 1; }
+  #gantt { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
   .gantt-toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; flex-wrap: wrap; }
   .gantt-toolbar .gantt-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
   .gantt-toolbar .gantt-ctl select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); padding: 5px 8px; border-radius: 6px; font-size: 12px; text-transform: none; font-weight: 400; letter-spacing: 0; }
@@ -1342,18 +1340,18 @@
   .gantt-names { flex: 0 0 240px; border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; background: var(--panel); }
   /* Matches the 44px sticky timescale on the right so both columns start their row content at the same Y. */
   .gantt-names .gn-header { position: sticky; top: 0; height: 44px; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 4; }
-  .gantt-names .gn-group { height: 28px; box-sizing: border-box; padding: 0 12px; font-size: calc(10px * var(--gts)); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
+  .gantt-names .gn-group { height: 28px; box-sizing: border-box; padding: 0 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; background: var(--panel); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
   .gantt-names .gn-group .gn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .gantt-names .gn-group:first-child { border-top: none; }
-  .gantt-names .gn-row { box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: calc(13px * var(--gts)); color: var(--text); overflow: hidden; }
+  .gantt-names .gn-row { box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--text); overflow: hidden; }
   .gantt-names .gn-row:hover { background: var(--panel-2); }
   .gantt-names .gn-row .gn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gantt-names .gn-row .gn-sub { color: var(--muted); font-size: calc(11px * var(--gts)); white-space: nowrap; }
+  .gantt-names .gn-row .gn-sub { color: var(--muted); font-size: 11px; white-space: nowrap; }
   .gantt-main { flex: 1 1 0; min-width: 0; overflow: auto; position: relative; background: var(--bg); }
   .gantt-timescale { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; height: 44px; }
-  .gantt-timescale .gt-month { border-right: 1px solid var(--line); padding: 4px 8px; font-size: calc(11px * var(--gts)); color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; flex: none; }
+  .gantt-timescale .gt-month { border-right: 1px solid var(--line); padding: 4px 8px; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; flex: none; }
   .gantt-timescale .gt-month .gt-m-label { color: var(--text); }
-  .gantt-timescale .gt-month .gt-weeks { display: flex; gap: 0; font-size: calc(9px * var(--gts)); color: var(--muted); font-weight: 500; }
+  .gantt-timescale .gt-month .gt-weeks { display: flex; gap: 0; font-size: 9px; color: var(--muted); font-weight: 500; }
   .gantt-timescale .gt-month .gt-weeks span { flex: 1; border-left: 1px solid var(--line); padding-left: 2px; }
   .gantt-timescale .gt-month .gt-weeks span:first-child { border-left: none; }
   .gantt-rows { position: relative; }
@@ -1367,7 +1365,7 @@
   .gantt-rows .gr-row .gr-bar { position: absolute; top: 6px; height: 10px; min-width: 6px; background: var(--accent); border-radius: 3px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
   .gantt-rows .gr-row .gr-bar:hover { filter: brightness(1.15); }
   .gantt-rows .gr-row .gr-bar.done { opacity: .55; }
-  .gantt-rows .gr-row .gr-label { position: absolute; top: 18px; font-size: calc(11px * var(--gts)); line-height: 1.2; color: var(--text); white-space: nowrap; overflow: visible; pointer-events: auto; cursor: pointer; padding-right: 10px; max-width: none; }
+  .gantt-rows .gr-row .gr-label { position: absolute; top: 18px; font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: visible; pointer-events: auto; cursor: pointer; padding-right: 10px; max-width: none; }
   .gantt-rows .gr-row .gr-label.done { text-decoration: line-through; color: var(--muted); }
   .gantt-rows .gr-row .gr-label:hover { color: var(--accent); }
   /* Conflict badge: shown on a successor's bar when its start is before the predecessor's end. Click to shift. */
@@ -2003,16 +2001,6 @@
           <option value="120">Quarter</option>
         </select>
       </div>
-      <div class="field"><span class="seclabel">Text size (on screen)</span>
-        <select id="dispGanttTextScale" style="width:100%">
-          <option value="0.9">Small</option>
-          <option value="1">Normal</option>
-          <option value="1.15">Large</option>
-          <option value="1.3">X-Large</option>
-          <option value="1.5">XX-Large</option>
-        </select>
-        <div class="hint">Only affects on-screen view. Print and PDF always use the baseline size.</div>
-      </div>
       <div class="field">
         <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="dispGanttDeps" /> Show dependency arrows</label>
       </div>
@@ -2050,11 +2038,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.51";
+const VERSION = "4.52";
 const CHANGELOG = [
-  "v4.51 — Gantt print now actually prints BIG. Root cause of why v4.49/v4.50 still came out tiny: the fit-to-page zoom (~0.5 to cram 9+ months onto a landscape sheet) was shrinking the user's text scale right back down — 11px × 1.5 scale × 0.5 fit-zoom = 8.25px on paper, barely different from 5.5px baseline. Fix: before print, ganttTextScale is multiplied by 3× and the chart is re-rendered, so a 'Normal' setting (1.0) prints at 33px DOM → 16.5px paper, and 'Large' (1.3) prints at 21.5px paper. The chart may now span multiple pages vertically when rows are tall — Chrome paginates vertically cleanly, so this is the right trade. After print, screen scale is restored. The on-screen picker is unchanged; this just makes PRINT honor it meaningfully instead of cancelling it out.",
-  "v4.49 — Gantt text size picker (Small / Normal / Large / X-Large / XX-Large) in Display → Gantt. Scales font sizes in the name column, timeline headers, and bar labels via a CSS variable (--gts).",
-  "v4.48 — Gantt PDF fix. v4.47's output came out mostly blank — only the toolbar made it in. The gantt-wrap has `flex: 1 1 0` so when I set the parent #gantt to `height: auto` the wrap collapsed to zero height, html2canvas captured nothing below the toolbar. Fix: pdf-mode now sets `flex: none` on wrap/names/main, hides the toolbar, and captures #ganttWrap directly. Also added a double requestAnimationFrame so layout settles before we measure scrollWidth/scrollHeight. PDF now contains the full chart as expected.",
+  "v4.52 — Reverted v4.49/v4.50/v4.51 (Gantt text size picker + print boost). None of them actually solved readable print: scaling rowH broke the bar/label positions (labels crammed at the top of every row), and the 3× print boost made the name column big but left the timeline labels stacked. Back to the v4.48 behavior. Print readability for a dense Gantt is a real problem but the right fix needs more thought than I'd put in — likely a different output format (PDF export already works at natural size) or a true multi-page layout, not a scaling hack.",
   "v4.47 — Gantt ↓ PDF button now downloads the PDF directly instead of opening the print dialog. The browser's only built-in route to a PDF is window.print(), which always shows the print dialog — so this uses html2pdf.js (html2canvas + jsPDF) lazy-loaded from CDN on first click. The chart expands to its full natural width behind the scenes, gets rasterized at 1.5× resolution, wrapped in a PDF sized to the exact footprint, and downloaded as gantt-<ws>-<date>.pdf. 🖨 Print is unchanged.",
   "v4.46 — Gantt output overhaul. Dropped the 'Print size' spread picker (v4.44/v4.45) — the slice approach made the output worse. Now two cleanly-separated actions: 🖨 Print = scaled to fit one landscape page (same as before, no picker); ↓ PDF = brand-new, saves the full chart as a single-page PDF at NATURAL size (no scaling, no pagination, nothing clipped). The PDF button injects a dynamic @page rule sized to the chart's pixel footprint, so Chrome's 'Save as PDF' destination outputs one large page containing the whole timeline — ideal for sharing, zooming, or viewing on screen.",
   "v4.45 — Gantt print 'Spread N pages' now actually paginates horizontally. The v4.44 version just made the canvas N× wider and asked Chrome to tile it — but Chrome only paginates vertically, so the right edge got clipped off every page. New approach: build N standalone slice clones of the Gantt wrap, each clipped to a different timeline window via CSS transform + overflow:hidden, stacked with page-break-after. The names column repeats on every page so each sheet is self-labeled.",
@@ -6680,10 +6666,6 @@ let ganttShowDeps = localStorage.getItem("planner-gantt-deps") !== "0";
 let ganttNameFields = (localStorage.getItem("planner-gantt-namefields") || "owner").split(",").filter(Boolean);
 // Print-size picker. "fit" = one page (small text); "2pg"/"3pg"/"4pg" = spread wider so text prints larger.
 let ganttPrintSize = localStorage.getItem("planner-gantt-printsize") || "fit";
-// Screen-only text scale for Gantt — multiplies font sizes via CSS var --gts. Print and PDF export both
-// force --gts back to 1, so this is a readability knob that never follows the output. Capped at 1.5 so
-// label text stays within the 36px row (label sits at top:18 with 11px base, 1.5× = 16.5px → top 34.5).
-let ganttTextScale = parseFloat(localStorage.getItem("planner-gantt-textscale") || "1") || 1;
 // Available fields the user can show under the title in the Gantt name column. Built-ins first, then every
 // custom field defined on this workspace (prefixed "field:").
 function ganttNameFieldOptions() {
@@ -6787,8 +6769,6 @@ function renderGantt() {
   const zsel = document.getElementById("ganttZoom"); if (zsel) zsel.value = String(ganttZoom);
   const dChk = document.getElementById("ganttDeps"); if (dChk) dChk.checked = ganttShowDeps;
   const psSel = document.getElementById("ganttPrintSize"); if (psSel) psSel.value = ganttPrintSize;
-  // Apply the on-screen text scale to the Gantt root. Print and PDF export both override --gts back to 1.
-  const gEl = document.getElementById("gantt"); if (gEl) gEl.style.setProperty("--gts", String(ganttTextScale));
 
   const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
   const names = document.getElementById("ganttNames");
@@ -6873,11 +6853,7 @@ function renderGantt() {
   const rowTopById = {};
   const rowRects = {};
   let yCursor = 0;
-  // Row height grows with the text scale so taller labels have vertical room (bar + label still live at their
-  // fixed top offsets; the extra height falls below). Scaled rowH carries into the dep arrow math via rowTop
-  // and into the row's inline style; print and PDF capture the DOM as-is, so they see the scaled rows too.
-  const groupH = 28;
-  const rowH = Math.round(36 * ganttTextScale);
+  const groupH = 28, rowH = 36;
   keyOrder.forEach(k => {
     // Sort within group by start date
     groups.get(k).sort((a, b) => a.r.start.localeCompare(b.r.start));
@@ -7002,35 +6978,18 @@ function ganttShiftSuccessor(card, predEnd) {
   toast("Shifted to " + newStart + ".");
 }
 
-// Boost factor on top of the user's text scale when printing. The fit-to-page zoom (CSS zoom = pageW/natW)
-// shrinks the chart to one landscape sheet, which drags text with it — a 0.5 zoom on 11px becomes 5.5px on
-// paper, which is what Jason has been complaining about. Doubling the scale before the zoom cancels most of
-// that shrink: 22px × 0.5 = 11px on paper. Higher picker values push it further, with multi-page vertical
-// pagination kicking in when rows get tall enough.
-const GANTT_PRINT_BOOST = 3;
 function printGantt() {
   document.body.classList.add("print-gantt");
   const header = document.getElementById("printHeader");
   if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
   const g = document.getElementById("gantt");
-  // Bump Gantt text scale for print: re-render with a boosted scale so rowH, fonts, and label positions all
-  // grow together, then print, then restore. Dep arrow math uses rowH so this keeps arrows aligned to bars.
-  const originalScale = ganttTextScale;
-  ganttTextScale = originalScale * GANTT_PRINT_BOOST;
-  renderGantt();
   const rows = document.getElementById("ganttRows");
   if (g && rows) {
     const pageW = 1050, namesW = 240;
     const natW = namesW + (rows.scrollWidth || 0);
     if (natW > pageW) g.style.zoom = (pageW / natW).toFixed(3);
   }
-  const onAfter = () => {
-    if (g) g.style.zoom = "";
-    document.body.classList.remove("print-gantt");
-    ganttTextScale = originalScale;
-    renderGantt();
-    window.removeEventListener("afterprint", onAfter);
-  };
+  const onAfter = () => { if (g) g.style.zoom = ""; document.body.classList.remove("print-gantt"); window.removeEventListener("afterprint", onAfter); };
   window.addEventListener("afterprint", onAfter);
   setTimeout(() => window.print(), 50);
 }
@@ -7779,12 +7738,6 @@ function renderDispGantt() {
     zSel.onchange = () => { ganttZoom = parseInt(zSel.value, 10); localStorage.setItem("planner-gantt-zoom", String(ganttZoom)); const t = document.getElementById("ganttZoom"); if (t) t.value = String(ganttZoom); renderGantt(); };
   }
   if (zSel) zSel.value = String(ganttZoom);
-  const tsSel = document.getElementById("dispGanttTextScale");
-  if (tsSel && !tsSel.dataset.built) {
-    tsSel.dataset.built = "1";
-    tsSel.onchange = () => { ganttTextScale = parseFloat(tsSel.value) || 1; localStorage.setItem("planner-gantt-textscale", String(ganttTextScale)); renderGantt(); };
-  }
-  if (tsSel) tsSel.value = String(ganttTextScale);
   const dChk = document.getElementById("dispGanttDeps");
   if (dChk && !dChk.dataset.built) {
     dChk.dataset.built = "1";
