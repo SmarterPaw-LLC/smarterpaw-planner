@@ -1597,7 +1597,7 @@
     </label>
     <div style="flex:1"></div>
     <button class="ghost" id="ganttPrint" type="button" title="Print or save as PDF (clean, no app chrome)">🖨 Print / PDF</button>
-    <button class="ghost" id="ganttXls" type="button" title="Download as Excel (.xls) with the Gantt blocked out — one row per deliverable, filled cells for each week the bar spans, colored to match the on-screen bar.">↓ Excel</button>
+    <button class="ghost" id="ganttXls" type="button" title="Download a real .xlsx with the Gantt blocked out — one row per deliverable, filled cells for each week the bar spans, colored to match the on-screen bar. Opens natively in Excel, Numbers, and Google Sheets.">↓ Excel</button>
     <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV (flat — title, dates, dependencies)">↓ CSV</button>
   </div>
   <div class="gantt-wrap" id="ganttWrap">
@@ -2026,8 +2026,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.42";
+const VERSION = "4.43";
 const CHANGELOG = [
+  "v4.43 — Gantt Excel export is now a real .xlsx (OOXML zip). v4.41's output was HTML saved with an .xls extension, which made Excel show the 'file format and extension don't match' warning on every open. The new file is a real xlsx — Excel opens it clean with no prompt. Includes merged month headers, colored bars (ARGB per card), thin week columns, frozen meta columns + header rows, and borders. Opens natively in Excel, Numbers, and Google Sheets.",
   "v4.42 — Gantt name column fields are now configurable. Display → Gantt has a new 'Show under the title (left column)' picker with checkbox chips for Brand, Channel, Owner, Lane, Due, End, Sprint, and every custom field this workspace has. Pick any combo; values join with ·. Default is Owner only (matches v4.41 look). Saved per browser.",
   "v4.41 — Gantt print + Excel. (1) Print now scales the whole chart to fit the landscape page width (uses CSS zoom on the gantt container before calling window.print). The old output clipped anything past ~May; now the full year prints on one page. (2) New ↓ Excel toolbar button — downloads an .xls where each deliverable is a row and each week is a column. Cells inside the card's date span are filled with the bar's color; merged month-header row above. Opens natively in Excel/Numbers/Sheets.",
   "v4.40 — Gantt timeline window now snaps to full months on both ends. Previously minD was snapped to the Sunday before the earliest bar — for a Feb 28 bar, that opened the timeline on Feb 22 and labeled the trailing 6-day sliver 'W1' of Feb, placing the bar under what read like the first week of the month. Now Feb opens on Feb 1 and labels W1–W4 as actual weeks of February, so a Feb 28 bar lands under W4 where you'd expect.",
@@ -6980,9 +6981,57 @@ function printGantt() {
   window.addEventListener("afterprint", onAfter);
   setTimeout(() => window.print(), 50);
 }
-// Export the Gantt as an .xls spreadsheet with the bars blocked out as filled cells per week. Excel opens an
-// HTML table fine when the extension is .xls; this avoids a build-time dep on a real xlsx library and still
-// gives colored week cells, merged month headers, and the deliverable metadata columns the CSV has.
+// ── Minimal .xlsx builder ───────────────────────────────────────────────────────────────────────────────
+// We publish a real OOXML (.xlsx) workbook. Excel showed a "format / extension don't match" warning on the
+// previous HTML-as-.xls output; a real .xlsx opens clean. XLSX = a zip of XML parts. We build the zip
+// uncompressed (STORE method, 0x0000) so no deflate library is needed — the files are tiny so size is fine.
+const XLSX_CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c; }
+  return t;
+})();
+function xlsxCrc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = XLSX_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function xlsxBuildZip(files) {
+  const enc = new TextEncoder();
+  const parts = []; const central = []; let offset = 0;
+  const now = new Date();
+  const dT = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+  const dD = (((now.getFullYear() - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+  files.forEach(f => {
+    const nameB = enc.encode(f.name); const data = typeof f.data === "string" ? enc.encode(f.data) : f.data;
+    const crc = xlsxCrc32(data);
+    const lfh = new DataView(new ArrayBuffer(30));
+    lfh.setUint32(0, 0x04034b50, true); lfh.setUint16(4, 20, true); lfh.setUint16(6, 0, true); lfh.setUint16(8, 0, true);
+    lfh.setUint16(10, dT, true); lfh.setUint16(12, dD, true); lfh.setUint32(14, crc, true);
+    lfh.setUint32(18, data.length, true); lfh.setUint32(22, data.length, true);
+    lfh.setUint16(26, nameB.length, true); lfh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lfh.buffer)); parts.push(nameB); parts.push(data);
+    const cdh = new DataView(new ArrayBuffer(46));
+    cdh.setUint32(0, 0x02014b50, true); cdh.setUint16(4, 20, true); cdh.setUint16(6, 20, true); cdh.setUint16(8, 0, true);
+    cdh.setUint16(10, 0, true); cdh.setUint16(12, dT, true); cdh.setUint16(14, dD, true);
+    cdh.setUint32(16, crc, true); cdh.setUint32(20, data.length, true); cdh.setUint32(24, data.length, true);
+    cdh.setUint16(28, nameB.length, true); cdh.setUint16(30, 0, true); cdh.setUint16(32, 0, true);
+    cdh.setUint16(34, 0, true); cdh.setUint16(36, 0, true); cdh.setUint32(38, 0, true); cdh.setUint32(42, offset, true);
+    central.push(new Uint8Array(cdh.buffer)); central.push(nameB);
+    offset += 30 + nameB.length + data.length;
+  });
+  const centralOff = offset; let centralSize = 0; central.forEach(p => centralSize += p.length);
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(4, 0, true); eocd.setUint16(6, 0, true);
+  eocd.setUint16(8, files.length, true); eocd.setUint16(10, files.length, true);
+  eocd.setUint32(12, centralSize, true); eocd.setUint32(16, centralOff, true); eocd.setUint16(20, 0, true);
+  return new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+// Convert a 1-based column index to its A1 letter(s): 1→A, 26→Z, 27→AA, 702→ZZ, 703→AAA.
+function xlsxCol(n) { let s = ""; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xlsxEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+// Export the Gantt as a real .xlsx with the bars blocked out as filled cells per week. Excel/Numbers/Sheets
+// open the result natively with no format warnings.
 function exportGanttXls() {
   const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
   if (!items.length) { toast("No deliverables on the current timeline field."); return; }
@@ -7006,45 +7055,84 @@ function exportGanttXls() {
   // Group weeks by month for the merged header row.
   const monthGroups = []; let lastKey = "";
   weeks.forEach((w, i) => { const k = w.y + "-" + w.m; if (k !== lastKey) { monthGroups.push({ label: MONTHS[w.m].slice(0, 3) + " " + w.y, span: 1, startIdx: i }); lastKey = k; } else { monthGroups[monthGroups.length - 1].span++; } });
-  // Color lookup per card (uses the same color-by rule as the on-screen bars).
-  const colorFor = (c) => (ganttBarColor(c) || "#f07830");
+  // Collect unique bar colors (6-char AARRGGBB hex for XLSX, prepend FF for full alpha).
+  const toArgb = (hex) => { const h = (hex || "#f07830").replace("#", "").toUpperCase(); return "FF" + (h.length === 6 ? h : "F07830"); };
+  const colorsUsed = []; const colorIndex = {};
+  items.forEach(x => { const c = toArgb(ganttBarColor(x.c)); if (colorIndex[c] == null) { colorIndex[c] = colorsUsed.length; colorsUsed.push(c); } });
   const META = ["Title", "Brand", "Channel", "Owner", "Lane", "Start", "End"];
-  let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>td,th{border:1px solid #c9ced8;font-family:Arial;font-size:11px;padding:3px 6px;}th{background:#eef0f4;font-weight:700;text-align:center;}td.name{text-align:left;max-width:280px;}td.wk{text-align:center;width:28px;}</style></head><body>';
-  html += "<table border='1' cellspacing='0' cellpadding='3'>";
-  // Row 1: meta column headers (spanning 2 rows) + month groups (each spans its week count)
-  html += "<tr>";
-  META.forEach(h => html += "<th rowspan='2'>" + esc(h) + "</th>");
-  monthGroups.forEach(mg => html += "<th colspan='" + mg.span + "'>" + esc(mg.label) + "</th>");
-  html += "</tr>";
-  // Row 2: week-start day numbers
-  html += "<tr>";
-  weeks.forEach(w => html += "<th>" + w.d + "</th>");
-  html += "</tr>";
-  // Rows: one per card
-  items.forEach(x => {
-    const c = x.c;
-    const color = colorFor(c);
-    const startIdx = weeks.findIndex(w => w.end >= x.r.start);
-    const endIdx = (() => { for (let i = weeks.length - 1; i >= 0; i--) if (weeks[i].start <= x.r.end) return i; return -1; })();
-    html += "<tr>";
-    html += "<td class='name'>" + esc(c.title || "") + "</td>";
-    html += "<td>" + esc(c.brand || "") + "</td>";
-    html += "<td>" + esc(c.channel || "") + "</td>";
-    html += "<td>" + esc(c.owner || "") + "</td>";
-    html += "<td>" + esc(c.status || "") + "</td>";
-    html += "<td>" + esc(x.r.start) + "</td>";
-    html += "<td>" + esc(x.r.end) + "</td>";
-    weeks.forEach((w, i) => {
-      const inBar = (startIdx >= 0 && i >= startIdx && i <= endIdx);
-      html += inBar ? ("<td class='wk' style='background:" + color + ";'>&nbsp;</td>") : "<td class='wk'>&nbsp;</td>";
-    });
-    html += "</tr>";
+  // ── Styles. Fills in order: 0 none, 1 gray125 (mandatory), 2 header gray, 3+ one per bar color.
+  const fills = ['<fill><patternFill patternType="none"/></fill>',
+                 '<fill><patternFill patternType="gray125"/></fill>',
+                 '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF0F4"/><bgColor rgb="FFEEF0F4"/></patternFill></fill>'];
+  colorsUsed.forEach(c => fills.push('<fill><patternFill patternType="solid"><fgColor rgb="' + c + '"/><bgColor rgb="' + c + '"/></patternFill></fill>'));
+  // cellXfs: 0 default, 1 bold header on gray fill, 2 default on gray fill, 3+ default on bar-color fills.
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>',
+               '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'];
+  colorsUsed.forEach((c, i) => xfs.push('<xf numFmtId="0" fontId="0" fillId="' + (3 + i) + '" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>'));
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="' + fills.length + '">' + fills.join("") + '</fills>' +
+    '<borders count="2"><border/><border><left style="thin"><color rgb="FFC9CED8"/></left><right style="thin"><color rgb="FFC9CED8"/></right><top style="thin"><color rgb="FFC9CED8"/></top><bottom style="thin"><color rgb="FFC9CED8"/></bottom></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="' + xfs.length + '">' + xfs.join("") + '</cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  // ── Sheet rows.
+  let sheetRows = ""; const merges = [];
+  // Row 1 + 2: headers. META columns are merged vertically across rows 1-2; month labels span their weeks on row 1.
+  let r = 1; sheetRows += '<row r="1" ht="22" customHeight="1">';
+  META.forEach((h, i) => { const col = xlsxCol(i + 1); sheetRows += '<c r="' + col + '1" s="1" t="inlineStr"><is><t>' + xlsxEsc(h) + '</t></is></c>'; merges.push(col + "1:" + col + "2"); });
+  monthGroups.forEach(mg => {
+    const startCol = xlsxCol(META.length + mg.startIdx + 1); const endCol = xlsxCol(META.length + mg.startIdx + mg.span);
+    sheetRows += '<c r="' + startCol + '1" s="1" t="inlineStr"><is><t>' + xlsxEsc(mg.label) + '</t></is></c>';
+    if (mg.span > 1) merges.push(startCol + "1:" + endCol + "1");
   });
-  html += "</table></body></html>";
-  const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+  sheetRows += '</row>';
+  sheetRows += '<row r="2" ht="18" customHeight="1">';
+  weeks.forEach((w, i) => { const col = xlsxCol(META.length + i + 1); sheetRows += '<c r="' + col + '2" s="1"><v>' + w.d + '</v></c>'; });
+  sheetRows += '</row>';
+  r = 3;
+  items.forEach(x => {
+    const c = x.c; const cColor = toArgb(ganttBarColor(c)); const sIdx = 2 + colorIndex[cColor];
+    const startIdx = weeks.findIndex(w => w.end >= x.r.start);
+    let endIdx = -1; for (let i = weeks.length - 1; i >= 0; i--) if (weeks[i].start <= x.r.end) { endIdx = i; break; }
+    sheetRows += '<row r="' + r + '">';
+    [c.title || "", c.brand || "", c.channel || "", c.owner || "", c.status || "", x.r.start, x.r.end].forEach((v, i) => {
+      const col = xlsxCol(i + 1); sheetRows += '<c r="' + col + r + '" s="0" t="inlineStr"><is><t>' + xlsxEsc(v) + '</t></is></c>';
+    });
+    weeks.forEach((w, i) => {
+      const col = xlsxCol(META.length + i + 1); const inBar = (startIdx >= 0 && i >= startIdx && i <= endIdx);
+      sheetRows += '<c r="' + col + r + '" s="' + (inBar ? sIdx : 0) + '"/>';
+    });
+    sheetRows += '</row>'; r++;
+  });
+  // Column widths: meta columns wider, week columns thin so the chart feels Gantt-ish.
+  let cols = '<cols>';
+  cols += '<col min="1" max="1" width="36" customWidth="1"/>';
+  cols += '<col min="2" max="5" width="14" customWidth="1"/>';
+  cols += '<col min="6" max="7" width="12" customWidth="1"/>';
+  cols += '<col min="' + (META.length + 1) + '" max="' + (META.length + weeks.length) + '" width="3.5" customWidth="1"/>';
+  cols += '</cols>';
+  const mergesXml = merges.length ? ('<mergeCells count="' + merges.length + '">' + merges.map(m => '<mergeCell ref="' + m + '"/>').join("") + '</mergeCells>') : "";
+  const sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + META.length + '" ySplit="2" topLeftCell="' + xlsxCol(META.length + 1) + '3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' +
+    cols + '<sheetData>' + sheetRows + '</sheetData>' + mergesXml + '</worksheet>';
+  const wbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Gantt" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  const topRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const blob = xlsxBuildZip([
+    { name: "[Content_Types].xml", data: ct },
+    { name: "_rels/.rels", data: topRels },
+    { name: "xl/workbook.xml", data: wbXml },
+    { name: "xl/_rels/workbook.xml.rels", data: wbRels },
+    { name: "xl/styles.xml", data: stylesXml },
+    { name: "xl/worksheets/sheet1.xml", data: sheetXml },
+  ]);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = "gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".xls";
+  a.href = url; a.download = "gantt-" + (currentWorkspace || "export") + "-" + ymd(new Date()) + ".xlsx";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
