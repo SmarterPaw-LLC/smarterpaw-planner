@@ -1410,6 +1410,13 @@
     .gantt-wrap { overflow: visible !important; }
     .gantt-names, .gantt-main { overflow: visible !important; }
     .gantt-timescale { position: static !important; }
+    /* Multi-page slice mode: each slice becomes its own landscape page. */
+    #ganttPrintSlices { display: block !important; }
+    #ganttPrintSlices .gantt-print-slice { page-break-after: always; break-after: page; margin-bottom: 0 !important; }
+    #ganttPrintSlices .gantt-print-slice:last-child { page-break-after: auto; break-after: auto; }
+    #ganttPrintSlices .gantt-timescale { position: relative !important; }
+    #ganttPrintSlices .gn-header { position: relative !important; }
+    @page { size: landscape; margin: 0.4in; }
     .gantt-rows .gr-bar { color: #fff !important; }
     .gantt-deps .dep-line { stroke: #4b5563 !important; }
     .gantt-deps .dep-arrow { fill: #4b5563 !important; }
@@ -2035,8 +2042,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.44";
+const VERSION = "4.45";
 const CHANGELOG = [
+  "v4.45 — Gantt print 'Spread N pages' now actually paginates horizontally. The v4.44 version just made the canvas N× wider and asked Chrome to tile it — but Chrome only paginates vertically, so the right edge got clipped off every page. New approach: build N standalone slice clones of the Gantt wrap, each clipped to a different timeline window via CSS transform + overflow:hidden, stacked with page-break-after. The names column repeats on every page so each sheet is self-labeled.",
   "v4.44 — Gantt print now has a size picker in the toolbar: Fit to 1 page (default), Spread 2 pages, Spread 3 pages, Spread 4 pages. 'Spread' modes multiply the effective canvas width so the chart splits horizontally across more sheets — same chart, bigger text when you print it. Setting persists per browser.",
   "v4.43 — Gantt Excel export is now a real .xlsx (OOXML zip). v4.41's output was HTML saved with an .xls extension, which made Excel show the 'file format and extension don't match' warning on every open. The new file is a real xlsx — Excel opens it clean with no prompt. Includes merged month headers, colored bars (ARGB per card), thin week columns, frozen meta columns + header rows, and borders. Opens natively in Excel, Numbers, and Google Sheets.",
   "v4.42 — Gantt name column fields are now configurable. Display → Gantt has a new 'Show under the title (left column)' picker with checkbox chips for Brand, Channel, Owner, Lane, Due, End, Sprint, and every custom field this workspace has. Pick any combo; values join with ·. Default is Owner only (matches v4.41 look). Saved per browser.",
@@ -6972,23 +6980,64 @@ function ganttShiftSuccessor(card, predEnd) {
 }
 
 function printGantt() {
-  // Add a body class the print stylesheet keys off so Gantt alone renders, expanded, with no app chrome.
   document.body.classList.add("print-gantt");
   const header = document.getElementById("printHeader");
   if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
-  // Scale the chart for print. Base target is one landscape page (~1050 CSS px). Spread modes multiply the
-  // target so more pixels of chart fit in the same font-size, which Chrome then splits across multiple
-  // landscape pages (2pg = ~2x wider effective canvas → text prints ~2x larger relative to the chart).
+  const pages = ganttPrintSize === "2pg" ? 2 : ganttPrintSize === "3pg" ? 3 : ganttPrintSize === "4pg" ? 4 : 1;
   const g = document.getElementById("gantt");
   const rows = document.getElementById("ganttRows");
-  if (g && rows) {
-    const pages = ganttPrintSize === "2pg" ? 2 : ganttPrintSize === "3pg" ? 3 : ganttPrintSize === "4pg" ? 4 : 1;
-    const targetW = 1050 * pages;
-    const natW = 240 + (rows.scrollWidth || 0);   // 240 = names column width
-    if (natW > targetW) { g.style.zoom = (targetW / natW).toFixed(3); }
+  const wrap = document.getElementById("ganttWrap");
+  const totalW = (rows && rows.scrollWidth) || 0;
+  const pageW = 1050;   // CSS px available on landscape letter
+  const namesW = 240;
+  const timelineAreaPx = pageW - namesW;
+
+  if (pages === 1 || totalW === 0) {
+    // Single-page print: scale the whole chart to fit the page width.
+    if (g && totalW) { const natW = namesW + totalW; if (natW > pageW) g.style.zoom = (pageW / natW).toFixed(3); }
+  } else {
+    // Multi-page horizontal slice print. Chrome does not natively tile horizontally, so we build N standalone
+    // slice panes stacked vertically and insert a page break between each. Each slice is a clone of the Gantt
+    // wrap with the timeline contents translated left to reveal its window, and the overflow clipped so only
+    // that window shows. The names column is cloned into every slice so each printed page is self-labeling.
+    const printContainer = document.createElement("div");
+    printContainer.id = "ganttPrintSlices";
+    const sliceWidth = Math.ceil(totalW / pages);
+    for (let i = 0; i < pages; i++) {
+      const slice = wrap.cloneNode(true);
+      slice.classList.add("gantt-print-slice");
+      slice.removeAttribute("id");
+      slice.style.width = pageW + "px";
+      slice.style.height = "auto";
+      slice.style.overflow = "hidden";
+      slice.style.pageBreakAfter = i < pages - 1 ? "always" : "auto";
+      slice.style.breakAfter = i < pages - 1 ? "page" : "auto";
+      slice.style.display = "flex";
+      // Annotate the slice with its window label so printed pages are legible.
+      const offsetPx = i * sliceWidth;
+      const main = slice.querySelector(".gantt-main");
+      if (main) {
+        main.style.flex = "none";
+        main.style.width = timelineAreaPx + "px";
+        main.style.overflow = "hidden";
+        main.style.position = "relative";
+        main.querySelectorAll(".gantt-timescale, .gantt-rows, .gantt-deps").forEach(el => {
+          el.style.transform = "translateX(-" + offsetPx + "px)";
+          el.style.position = "relative";
+        });
+      }
+      const names = slice.querySelector(".gantt-names");
+      if (names) { names.style.flex = "none"; names.style.width = namesW + "px"; }
+      printContainer.appendChild(slice);
+    }
+    wrap.style.display = "none";
+    g.appendChild(printContainer);
   }
+
   const onAfter = () => {
     if (g) g.style.zoom = "";
+    const pc = document.getElementById("ganttPrintSlices"); if (pc) pc.remove();
+    if (wrap) wrap.style.display = "";
     document.body.classList.remove("print-gantt");
     window.removeEventListener("afterprint", onAfter);
   };
