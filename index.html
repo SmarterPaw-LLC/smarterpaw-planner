@@ -1992,6 +1992,11 @@
       <div class="field">
         <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="dispGanttDeps" /> Show dependency arrows</label>
       </div>
+      <div class="field">
+        <span class="seclabel">Show under the title (left column)</span>
+        <div id="dispGanttNameFields" class="disp-dims" style="display:flex;flex-wrap:wrap;gap:6px 10px;"></div>
+        <div class="hint">Pick what shows as the sub-line in the Gantt name column. Pipe-separated when more than one.</div>
+      </div>
     </div>
     <div class="field" id="dispQfRowsField"><span class="seclabel">Quick filter rows (shown above the board)</span><div id="dispQfRows" class="disp-dims"></div></div>
     <div class="modal-actions"><div class="spacer"></div><button id="dispClose">Done</button></div>
@@ -2021,8 +2026,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.41";
+const VERSION = "4.42";
 const CHANGELOG = [
+  "v4.42 — Gantt name column fields are now configurable. Display → Gantt has a new 'Show under the title (left column)' picker with checkbox chips for Brand, Channel, Owner, Lane, Due, End, Sprint, and every custom field this workspace has. Pick any combo; values join with ·. Default is Owner only (matches v4.41 look). Saved per browser.",
   "v4.41 — Gantt print + Excel. (1) Print now scales the whole chart to fit the landscape page width (uses CSS zoom on the gantt container before calling window.print). The old output clipped anything past ~May; now the full year prints on one page. (2) New ↓ Excel toolbar button — downloads an .xls where each deliverable is a row and each week is a column. Cells inside the card's date span are filled with the bar's color; merged month-header row above. Opens natively in Excel/Numbers/Sheets.",
   "v4.40 — Gantt timeline window now snaps to full months on both ends. Previously minD was snapped to the Sunday before the earliest bar — for a Feb 28 bar, that opened the timeline on Feb 22 and labeled the trailing 6-day sliver 'W1' of Feb, placing the bar under what read like the first week of the month. Now Feb opens on Feb 1 and labels W1–W4 as actual weeks of February, so a Feb 28 bar lands under W4 where you'd expect.",
   "v4.39 — Gantt Timeline-field dropdown now rebuilds on every render instead of caching after first use. Fixes: switching workspace (Planner ↔ Innovation) was keeping the previous workspace's custom date-field options in the dropdown, so when Jason opened Gantt on Innovation after it was first opened on Planner, he saw only the four built-in options and none of Innovation's date fields (MABD, MADO, PO Date, etc.).",
@@ -6636,6 +6642,36 @@ let ganttDateField = localStorage.getItem("planner-gantt-datefield") || "due_end
 let ganttGroupBy = localStorage.getItem("planner-gantt-group") || "brand";
 let ganttZoom = parseInt(localStorage.getItem("planner-gantt-zoom") || "28", 10);
 let ganttShowDeps = localStorage.getItem("planner-gantt-deps") !== "0";
+// Which fields go under the title in the Gantt name column. Default = owner only. User-configurable via
+// Display → Gantt. Stored as a comma-separated list of field keys: built-ins (brand, channel, owner, status,
+// due, end, sprint) or "field:<Custom Name>".
+let ganttNameFields = (localStorage.getItem("planner-gantt-namefields") || "owner").split(",").filter(Boolean);
+// Available fields the user can show under the title in the Gantt name column. Built-ins first, then every
+// custom field defined on this workspace (prefixed "field:").
+function ganttNameFieldOptions() {
+  const opts = [
+    { v: "brand", label: "Brand" },
+    { v: "channel", label: "Channel" },
+    { v: "owner", label: "Owner" },
+    { v: "status", label: "Lane / Status" },
+    { v: "due", label: "Due date" },
+    { v: "end", label: "End date" },
+    { v: "sprint", label: "Sprint week" },
+  ];
+  fieldsList.forEach(f => opts.push({ v: "field:" + f.name, label: f.name + " (custom)" }));
+  return opts;
+}
+function ganttNameFieldValue(c, key) {
+  if (key === "brand") return c.brand || "";
+  if (key === "channel") return c.channel || "";
+  if (key === "owner") return c.owner || "";
+  if (key === "status") return c.status || "";
+  if (key === "due") return c.due || "";
+  if (key === "end") return c.end || "";
+  if (key === "sprint") return (c.fields && c.fields[SPRINT_KEY]) || "";
+  if (key.indexOf("field:") === 0) { const n = key.slice(6); const v = c.fields && c.fields[n]; return v == null ? "" : String(v); }
+  return "";
+}
 function ganttDateFieldOptions() {
   const opts = [
     { v: "due_end", label: "Due date → End date" },
@@ -6808,7 +6844,8 @@ function renderGantt() {
     yCursor += groupH;
     groups.get(k).forEach(x => {
       const name = document.createElement("div"); name.className = "gn-row"; name.style.height = rowH + "px";
-      name.innerHTML = '<span class="gn-title">' + esc(x.c.title || "(untitled)") + '</span>' + (x.c.owner ? '<span class="gn-sub">' + esc(x.c.owner) + '</span>' : "");
+      const subs = ganttNameFields.map(k => ganttNameFieldValue(x.c, k)).filter(v => v && String(v).trim());
+      name.innerHTML = '<span class="gn-title">' + esc(x.c.title || "(untitled)") + '</span>' + (subs.length ? '<span class="gn-sub">' + esc(subs.join(" · ")) + '</span>' : "");
       // Click a name = scroll the timeline to that card's bar (not open the modal — click the bar itself to
       // open). Double-click still opens, for people who want that affordance on the name column.
       name.onclick = () => {
@@ -7565,6 +7602,25 @@ function renderDispGantt() {
     dChk.onchange = () => { ganttShowDeps = dChk.checked; localStorage.setItem("planner-gantt-deps", ganttShowDeps ? "1" : "0"); const t = document.getElementById("ganttDeps"); if (t) t.checked = ganttShowDeps; renderGantt(); };
   }
   if (dChk) dChk.checked = ganttShowDeps;
+  // Name-column field pickers — rebuild each open so custom fields added since last visit show up. Checkboxes
+  // mutate ganttNameFields and persist; the Gantt re-renders live.
+  const nfWrap = document.getElementById("dispGanttNameFields");
+  if (nfWrap) {
+    nfWrap.innerHTML = "";
+    ganttNameFieldOptions().forEach(o => {
+      const lab = document.createElement("label");
+      lab.style.cssText = "display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2);";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = o.v; cb.checked = ganttNameFields.includes(o.v);
+      cb.onchange = () => {
+        if (cb.checked) { if (!ganttNameFields.includes(o.v)) ganttNameFields.push(o.v); }
+        else { ganttNameFields = ganttNameFields.filter(k => k !== o.v); }
+        localStorage.setItem("planner-gantt-namefields", ganttNameFields.join(","));
+        renderGantt();
+      };
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(o.label));
+      nfWrap.appendChild(lab);
+    });
+  }
 }
 
 function renderDispGrid() {
