@@ -1596,6 +1596,15 @@
       <input type="checkbox" id="ganttDeps" checked /> Dependency arrows
     </label>
     <div style="flex:1"></div>
+    <label class="gantt-ctl ghost" style="display:inline-flex; align-items:center; gap:4px;" title="Larger sizes split the chart across more printed pages — bigger text, more sheets.">
+      Print size:
+      <select id="ganttPrintSize">
+        <option value="fit">Fit to 1 page</option>
+        <option value="2pg">Spread 2 pages</option>
+        <option value="3pg">Spread 3 pages</option>
+        <option value="4pg">Spread 4 pages</option>
+      </select>
+    </label>
     <button class="ghost" id="ganttPrint" type="button" title="Print or save as PDF (clean, no app chrome)">🖨 Print / PDF</button>
     <button class="ghost" id="ganttXls" type="button" title="Download a real .xlsx with the Gantt blocked out — one row per deliverable, filled cells for each week the bar spans, colored to match the on-screen bar. Opens natively in Excel, Numbers, and Google Sheets.">↓ Excel</button>
     <button class="ghost" id="ganttCsv" type="button" title="Export rows as CSV (flat — title, dates, dependencies)">↓ CSV</button>
@@ -2026,8 +2035,9 @@ const DEFAULT_CHANNELS = ["Organic Social", "Email", "Meta Campaigns", "Web / La
 const DEFAULT_PEOPLE = ["Jason", "Brennan"];
 // ── Version & changelog ───────────────────────────────────────────────
 // To log a release: bump VERSION and add a line to the TOP of CHANGELOG.
-const VERSION = "4.43";
+const VERSION = "4.44";
 const CHANGELOG = [
+  "v4.44 — Gantt print now has a size picker in the toolbar: Fit to 1 page (default), Spread 2 pages, Spread 3 pages, Spread 4 pages. 'Spread' modes multiply the effective canvas width so the chart splits horizontally across more sheets — same chart, bigger text when you print it. Setting persists per browser.",
   "v4.43 — Gantt Excel export is now a real .xlsx (OOXML zip). v4.41's output was HTML saved with an .xls extension, which made Excel show the 'file format and extension don't match' warning on every open. The new file is a real xlsx — Excel opens it clean with no prompt. Includes merged month headers, colored bars (ARGB per card), thin week columns, frozen meta columns + header rows, and borders. Opens natively in Excel, Numbers, and Google Sheets.",
   "v4.42 — Gantt name column fields are now configurable. Display → Gantt has a new 'Show under the title (left column)' picker with checkbox chips for Brand, Channel, Owner, Lane, Due, End, Sprint, and every custom field this workspace has. Pick any combo; values join with ·. Default is Owner only (matches v4.41 look). Saved per browser.",
   "v4.41 — Gantt print + Excel. (1) Print now scales the whole chart to fit the landscape page width (uses CSS zoom on the gantt container before calling window.print). The old output clipped anything past ~May; now the full year prints on one page. (2) New ↓ Excel toolbar button — downloads an .xls where each deliverable is a row and each week is a column. Cells inside the card's date span are filled with the bar's color; merged month-header row above. Opens natively in Excel/Numbers/Sheets.",
@@ -6647,6 +6657,8 @@ let ganttShowDeps = localStorage.getItem("planner-gantt-deps") !== "0";
 // Display → Gantt. Stored as a comma-separated list of field keys: built-ins (brand, channel, owner, status,
 // due, end, sprint) or "field:<Custom Name>".
 let ganttNameFields = (localStorage.getItem("planner-gantt-namefields") || "owner").split(",").filter(Boolean);
+// Print-size picker. "fit" = one page (small text); "2pg"/"3pg"/"4pg" = spread wider so text prints larger.
+let ganttPrintSize = localStorage.getItem("planner-gantt-printsize") || "fit";
 // Available fields the user can show under the title in the Gantt name column. Built-ins first, then every
 // custom field defined on this workspace (prefixed "field:").
 function ganttNameFieldOptions() {
@@ -6749,6 +6761,7 @@ function renderGantt() {
   const gsel = document.getElementById("ganttGroupBy"); if (gsel) gsel.value = ganttGroupBy;
   const zsel = document.getElementById("ganttZoom"); if (zsel) zsel.value = String(ganttZoom);
   const dChk = document.getElementById("ganttDeps"); if (dChk) dChk.checked = ganttShowDeps;
+  const psSel = document.getElementById("ganttPrintSize"); if (psSel) psSel.value = ganttPrintSize;
 
   const items = visibleCards().map(c => ({ c, r: ganttRangeFor(c) })).filter(x => x.r);
   const names = document.getElementById("ganttNames");
@@ -6963,13 +6976,14 @@ function printGantt() {
   document.body.classList.add("print-gantt");
   const header = document.getElementById("printHeader");
   if (header) header.textContent = "Gantt — " + (wsDef() && wsDef().name || currentWorkspace) + " · " + ymd(new Date());
-  // Scale to fit landscape letter page width. Chrome clips content beyond ~1050 CSS px on landscape; our
-  // timeline can be 2-3x wider for a full year, so cards past May were being cut off. CSS `zoom` resizes the
-  // laid-out box (unlike transform:scale, which just visually shrinks without changing layout).
+  // Scale the chart for print. Base target is one landscape page (~1050 CSS px). Spread modes multiply the
+  // target so more pixels of chart fit in the same font-size, which Chrome then splits across multiple
+  // landscape pages (2pg = ~2x wider effective canvas → text prints ~2x larger relative to the chart).
   const g = document.getElementById("gantt");
   const rows = document.getElementById("ganttRows");
   if (g && rows) {
-    const targetW = 1050;
+    const pages = ganttPrintSize === "2pg" ? 2 : ganttPrintSize === "3pg" ? 3 : ganttPrintSize === "4pg" ? 4 : 1;
+    const targetW = 1050 * pages;
     const natW = 240 + (rows.scrollWidth || 0);   // 240 = names column width
     if (natW > targetW) { g.style.zoom = (targetW / natW).toFixed(3); }
   }
@@ -11476,6 +11490,7 @@ async function init() {
   const gZ = document.getElementById("ganttZoom"); if (gZ) gZ.onchange = () => { ganttZoom = parseInt(gZ.value, 10); localStorage.setItem("planner-gantt-zoom", String(ganttZoom)); renderGantt(); };
   const gDP = document.getElementById("ganttDeps"); if (gDP) gDP.onchange = () => { ganttShowDeps = gDP.checked; localStorage.setItem("planner-gantt-deps", ganttShowDeps ? "1" : "0"); renderGantt(); };
   const gPr = document.getElementById("ganttPrint"); if (gPr) gPr.onclick = printGantt;
+  const gPS = document.getElementById("ganttPrintSize"); if (gPS) gPS.onchange = () => { ganttPrintSize = gPS.value; localStorage.setItem("planner-gantt-printsize", ganttPrintSize); };
   const gXl = document.getElementById("ganttXls"); if (gXl) gXl.onclick = exportGanttXls;
   const gCs = document.getElementById("ganttCsv"); if (gCs) gCs.onclick = exportGanttCsv;
   // Mobile toggle button in header — remembers user choice so it sticks across sessions.
