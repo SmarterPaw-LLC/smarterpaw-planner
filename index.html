@@ -11027,6 +11027,15 @@ function currentParams() {
   if (view === "calendar") { if (calMode !== "month") p.set("calMode", calMode); p.set("calDate", ymd(calRef)); const sz = displaySettings.calendar.eventSize; if (sz && sz !== "compact") p.set("size", sz); }
   if (view === "grid" && gridCols) p.set("gcols", gridCols.join(","));
   if (view === "grid" && gridGroup.length) p.set("ggroup", gridGroup.join(","));
+  if (view === "gantt") {
+    // Gantt-specific controls — these drive the on-screen bar positions, so a saved view that doesn't
+    // capture them lands on whatever localStorage has, which is almost never what the user meant to save.
+    if (ganttDateField && ganttDateField !== "due_end") p.set("gdf", ganttDateField);
+    if (ganttGroupBy && ganttGroupBy !== "brand") p.set("ggb", ganttGroupBy);
+    if (ganttZoom && ganttZoom !== 28) p.set("gz", String(ganttZoom));
+    if (!ganttShowDeps) p.set("gd", "0");
+    if (ganttNameFields && ganttNameFields.join(",") !== "owner") p.set("gnf", ganttNameFields.join(","));
+  }
   if (sortKey) p.set("sort", sortKey + ":" + (sortDir < 0 ? "d" : "a"));
   if (filterOverdue) p.set("overdue", "1");
   if (_modalCardId) p.set("card", _modalCardId);
@@ -11128,6 +11137,13 @@ function readUrl() {
   const sz = p.get("size"); if (["compact","comfortable","spacious"].includes(sz)) displaySettings.calendar.eventSize = sz;
   const gc = p.get("gcols"); if (gc) gridCols = gc.split(",");
   const gg = p.get("ggroup"); if (gg) gridGroup = gg.split(",").filter(Boolean);
+  // Gantt params — mirror of the writes in currentParams(). Default-valued keys are omitted on write, so
+  // the absence of a key means "use the default," not "leave whatever was loaded from localStorage."
+  const gdf = p.get("gdf"); ganttDateField = gdf || "due_end";
+  const ggb = p.get("ggb"); ganttGroupBy = ggb || "brand";
+  const gz = p.get("gz"); ganttZoom = gz ? parseInt(gz, 10) : 28;
+  ganttShowDeps = p.get("gd") !== "0";
+  const gnf = p.get("gnf"); ganttNameFields = (gnf != null ? gnf : "owner").split(",").filter(Boolean);
   const so = p.get("sort"); if (so) { const i = so.lastIndexOf(":"); const k = i > 0 ? so.slice(0, i) : so; const d = so.slice(i + 1); if (k) { sortKey = k; sortDir = d === "d" ? -1 : 1; } }
   if (p.get("overdue") === "1") filterOverdue = true;
   const cardId = p.get("card"); if (cardId) _pendingCardOpenId = cardId;
